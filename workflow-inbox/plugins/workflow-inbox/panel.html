@@ -104,6 +104,10 @@ function render(rows) {
     for (const [id, role] of [[row.planning, '기획'], [row.development, '개발']]) {
       if (id) roles.set(id, [...(roles.get(id) || []), role]);
     }
+    if (row.development && row.development !== row.owner) {
+      link(row.development, roles.get(row.development).join('·') + ' 채팅');
+      roles.delete(row.development);
+    }
     if (row.owner) {
       const label = ['담당 채팅', ...(roles.get(row.owner) || [])].join(' · ');
       link(row.owner, label);
@@ -189,6 +193,6 @@ window.addEventListener('message', event => {
     send({id:msg.id,result:{}});
   }
 });
-send({id:1,method:'ui/initialize',params:{appInfo:{name:'workflow-inbox',version:'0.4.6'},appCapabilities:{},protocolVersion:'2026-01-26'}});
+send({id:1,method:'ui/initialize',params:{appInfo:{name:'workflow-inbox',version:'0.4.8'},appCapabilities:{},protocolVersion:'2026-01-26'}});
 render(INITIAL_ROWS);
 </script></html>

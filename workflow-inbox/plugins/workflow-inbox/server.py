@@ -5,10 +5,10 @@ import re
 import subprocess
 
 ROOT = Path.home() / 'codex-workflow-inbox/result'
-URI = 'ui://workflow/inbox-v8.html'
+URI = 'ui://workflow/inbox-v9.html'
 MIME = 'text/html;profile=mcp-app'
-META = {'ui': {'resourceUri': URI}, 'openai/ui': {'entrypoints': [{'type': 'thread'}]}, 'openai/outputTemplate': URI}
-TOOL = {'name': 'show_inbox', 'title': '작업함', 'description': '실험 작업의 현재 상태와 질문을 대화 패널에 표시합니다.', 'inputSchema': {'type': 'object', 'properties': {}, 'additionalProperties': False}, 'annotations': {'readOnlyHint': True}, '_meta': META}
+META = {'ui': {'resourceUri': URI}, 'openai/ui': {'entrypoints': [{'type': 'global'}, {'type': 'thread'}]}, 'openai/outputTemplate': URI}
+TOOL = {'name': 'show_inbox', 'title': '작업함', 'description': '작업함을 열어 실험 작업의 현재 상태와 질문을 표시합니다.', 'inputSchema': {'type': 'object', 'properties': {}, 'additionalProperties': False}, 'annotations': {'readOnlyHint': True}, '_meta': META}
 
 ARCHIVE_TOOL = {
     'name': 'set_archive', 'description': '선택한 작업을 보관하거나 이전 상태로 복원합니다.',
@@ -59,11 +59,11 @@ def page():
 
 def handle(method, params):
     if method=='initialize':
-        return {'protocolVersion':params.get('protocolVersion','2025-06-18'),'capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'workflow-inbox','version':'0.4.6'}}
+        return {'protocolVersion':params.get('protocolVersion','2025-06-18'),'capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'workflow-inbox','version':'0.4.8'}}
     if method=='tools/list': return {'tools':[TOOL,ARCHIVE_TOOL,LIST_TOOL]}
     if method=='resources/list': return {'resources':[{'name':'작업함','uri':URI,'mimeType':MIME}]}
     if method=='resources/templates/list': return {'resourceTemplates':[]}
-    if method=='resources/read' and params.get('uri') in (URI, 'ui://workflow/inbox-v7.html', 'ui://workflow/inbox-v6.html', 'ui://workflow/inbox-v5.html', 'ui://workflow/inbox-v4.html', 'ui://workflow/inbox-v3.html', 'ui://workflow/inbox.html', 'ui://workflow/inbox-v2.html'): return {'contents':[{'uri':params['uri'],'mimeType':MIME,'text':page()}]}
+    if method=='resources/read' and params.get('uri') in (URI, 'ui://workflow/inbox-v8.html', 'ui://workflow/inbox-v7.html', 'ui://workflow/inbox-v6.html', 'ui://workflow/inbox-v5.html', 'ui://workflow/inbox-v4.html', 'ui://workflow/inbox-v3.html', 'ui://workflow/inbox.html', 'ui://workflow/inbox-v2.html'): return {'contents':[{'uri':params['uri'],'mimeType':MIME,'text':page()}]}
     if method=='tools/call' and params.get('name')=='set_archive': return change_archive(params.get('arguments',{}))
     if method=='tools/call' and params.get('name') in ('show_inbox','list_inbox'):
         rows=tasks()

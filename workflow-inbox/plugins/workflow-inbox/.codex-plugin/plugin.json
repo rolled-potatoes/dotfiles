@@ -1,1 +1,9 @@
-{"name":"workflow-inbox","version":"0.4.6","description":"현재 실험 작업의 질문과 상태를 확인하는 대화 패널","mcpServers":"./.mcp.json","interface":{"displayName":"작업함"}}
+{
+  "name": "workflow-inbox",
+  "version": "0.4.8",
+  "description": "사이드바와 대화 패널에서 작업 상태와 질문을 확인합니다.",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "작업함"
+  }
+}

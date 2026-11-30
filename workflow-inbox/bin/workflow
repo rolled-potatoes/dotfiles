@@ -25,11 +25,22 @@ with (folder / '.lock').open('a') as lock:
         sys.exit('invalid transition')
     if int(version) != data['version']:
         sys.exit('version or transition conflict')
-    if current == '신규':
+    registering = current == '신규'
+    starting = current == '개발대기' and state == '개발중'
+    finishing = current == '개발중' and state == '개발완료'
+    if registering or starting or finishing:
         thread = os.environ.get('CODEX_THREAD_ID', '')
-        if re.fullmatch(r'[0-9a-fA-F-]{36}', thread):
+        if re.fullmatch(r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}', thread):
+            sessions_file = folder / 'sessions.json'
+            sessions = json.loads(sessions_file.read_text()) if sessions_file.exists() else {}
+            role = 'planning' if registering else 'development'
+            if starting or not sessions.get(role):
+                sessions[role] = thread
+                save('sessions.json', json.dumps(sessions) + '\n')
+            if registering and not (folder / 'owner.json').exists():
+                save('owner.json', json.dumps({'threadId': thread}) + '\n')
             mapping = folder.parents[1]/'session-projects'/(thread+'.json')
-            if mapping.is_file():
+            if registering and mapping.is_file():
                 project = json.loads(mapping.read_text())
                 if project and not (folder/'project.json').exists():
                     save('project.json', json.dumps({k:project[k] for k in ('id','label')}, ensure_ascii=False))
