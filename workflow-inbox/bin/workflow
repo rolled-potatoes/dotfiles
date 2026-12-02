@@ -1,13 +1,36 @@
 #!/usr/bin/env python3
+import argparse
 import fcntl, json, os, re, sys
 from pathlib import Path
 
-task, version, state, reason = sys.argv[1:]
+parser = argparse.ArgumentParser(description='작업 카테고리와 현재 행동을 기록합니다.')
+parser.add_argument('task')
+parser.add_argument('version', type=int)
+parser.add_argument('state')
+parser.add_argument('reason')
+parser.add_argument('--action', help='현재 행동. 같은 카테고리에서 빈 문자열을 주면 해제합니다.')
+parser.add_argument('--target', help='실제로 병합한 대상 브랜치')
+args = parser.parse_args()
+task, version, state, reason = args.task, args.version, args.state, args.reason.strip()
+action = (args.action or '').strip()
+target = (args.target or '').strip()
 if not re.fullmatch(r'[A-Za-z0-9-]+', task) or not reason.strip():
     sys.exit('invalid request')
 folder = Path.home() / 'codex-workflow-inbox/result' / task
 folder.mkdir(exist_ok=True)
-edges = {'신규':['계획중'], '계획중':['개발대기'], '개발대기':['계획수정','개발중'], '계획수정':['계획중'], '개발중':['개발완료']}
+edges = {'신규':['계획중'], '계획중':['개발대기'], '개발대기':['계획수정','개발중'], '계획수정':['계획중'], '개발중':['개발완료'], '개발완료':['개발중']}
+delivery = {'PR 생성 대기', 'PR 생성 중', 'CI 대기', 'CI 실행 중', '병합 대기', '로컬 병합 대기'}
+waiting = {'사용자 입력 대기', '외부 결정 대기'}
+actions = {
+    '계획중': waiting | {'계획 작성 중'},
+    '계획수정': waiting | {'계획 보완 중'},
+    '개발대기': {'기획 검토 중', '착수 승인 대기'},
+    '개발중': delivery | {'구현 중', '테스트 중', '테스트 실패 수정 중', 'CI 실패 수정 중'},
+    '개발완료': delivery,
+    '작업완료': {'병합됨', '폐기됨'},
+}
+
+
 def save(name, content):
     tmp = folder / (name + '.tmp')
     tmp.write_text(content)
@@ -17,14 +40,39 @@ with (folder / '.lock').open('a') as lock:
     path = folder / 'status.json'
     data = json.loads(path.read_text()) if path.exists() else dict(id=task, version=0, state='신규', history=[])
     current = data['state']
-    if state == '아카이브' and current in {*edges, '개발완료'} and current != '신규':
-        data['previousState'] = current
-    elif state == '복원' and current == '아카이브':
-        state = data.pop('previousState')
-    elif state not in edges.get(current, []):
-        sys.exit('invalid transition')
-    if int(version) != data['version']:
+    if version != data['version']:
         sys.exit('version or transition conflict')
+    before = ' · '.join(filter(None, (current, data.get('action'))))
+    if state in ('아카이브', '복원'):
+        if args.action is not None or args.target is not None:
+            sys.exit('보관 및 복원은 기존 행동을 유지합니다.')
+        if state == '아카이브' and current in actions:
+            data['previousState'] = current
+        elif state == '복원' and current == '아카이브':
+            state = data.pop('previousState')
+        else:
+            sys.exit('invalid transition')
+    else:
+        if action and action not in actions.get(state, set()):
+            sys.exit('해당 카테고리에서 사용할 수 없는 행동입니다.')
+        if args.target is not None and action != '병합됨':
+            sys.exit('--target은 병합 완료 시 사용합니다.')
+        if state == '작업완료':
+            if current not in actions or current == '작업완료' or not action:
+                sys.exit('진행 중인 작업의 완료 결과를 지정하세요.')
+            if action == '병합됨':
+                if current != '개발완료' or not target:
+                    sys.exit('개발완료 후 --target으로 병합한 브랜치를 기록하세요.')
+                reason = f'{target}에 병합 · {reason}'
+        elif state == current:
+            if state not in actions or args.action is None:
+                sys.exit('행동 변경에는 --action이 필요합니다.')
+        elif state not in edges.get(current, []):
+            sys.exit('invalid transition')
+        if args.action is None:
+            data.pop('action', None)
+        else:
+            data['action'] = action
     registering = current == '신규'
     starting = current == '개발대기' and state == '개발중'
     finishing = current == '개발중' and state == '개발완료'
@@ -44,7 +92,10 @@ with (folder / '.lock').open('a') as lock:
                 project = json.loads(mapping.read_text())
                 if project and not (folder/'project.json').exists():
                     save('project.json', json.dumps({k:project[k] for k in ('id','label')}, ensure_ascii=False))
-    data['history'].append(f"{int(version)+1}. {data['state']} → {state} · {reason}")
+    after = ' · '.join(filter(None, (state, data.get('action') if state != '아카이브' else None)))
+    data['history'].append(f"{version+1}. {before} → {after} · {reason}")
+    if current != '아카이브' and state != '아카이브':
+        data['actionNote'] = reason
     data.update(version=int(version)+1,state=state)
     save('status.json', json.dumps(data, ensure_ascii=False, indent=2)+'\n')
     save('history.md', '\n'.join(data['history'])+'\n')

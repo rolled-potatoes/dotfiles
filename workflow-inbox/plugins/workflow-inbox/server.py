@@ -5,7 +5,7 @@ import re
 import subprocess
 
 ROOT = Path.home() / 'codex-workflow-inbox/result'
-URI = 'ui://workflow/inbox-v9.html'
+URI = 'ui://workflow/inbox-v10.html'
 MIME = 'text/html;profile=mcp-app'
 META = {'ui': {'resourceUri': URI}, 'openai/ui': {'entrypoints': [{'type': 'global'}, {'type': 'thread'}]}, 'openai/outputTemplate': URI}
 TOOL = {'name': 'show_inbox', 'title': '작업함', 'description': '작업함을 열어 실험 작업의 현재 상태와 질문을 표시합니다.', 'inputSchema': {'type': 'object', 'properties': {}, 'additionalProperties': False}, 'annotations': {'readOnlyHint': True}, '_meta': META}
@@ -39,15 +39,17 @@ def tasks():
         data = json.loads(status.read_text())
         folder = status.parent
         question = folder/'decision.md'
-        pending = data['state']=='계획수정' and not (folder/'answer.txt').exists()
+        action = data.get('action', '')
+        legacy_pending = 'action' not in data and data['state'] == '계획수정' and not (folder/'answer.txt').exists()
+        pending = data['state'] != '아카이브' and (legacy_pending or action in ('사용자 입력 대기', '외부 결정 대기'))
         sessions = json.loads((folder/'sessions.json').read_text()) if (folder/'sessions.json').exists() else {}
         owner = folder/'owner.json'
         answer = folder/'answer.txt'
         project_file = folder/'project.json'
         project = json.loads(project_file.read_text()) if project_file.exists() else None
         rows.append(dict(project=project,version=data['version'],previousState=data.get('previousState'),id=folder.name, owner=json.loads(owner.read_text())['threadId'] if owner.exists() else None,
-                         result=next((line.partition(' · ')[2] for line in reversed(data['history']) if ' · 작업함에서 ' not in line),''),
-                         next=('제품 결정 필요' if pending else '남은 작업 없음' if data['state']=='개발완료' else '현재 단계 진행'),
+                         action=action, result=data.get('actionNote') or next((line.partition(' · ')[2] for line in reversed(data['history']) if ' · 작업함에서 ' not in line),''),
+                         next=('제품 결정 필요' if legacy_pending else '남은 작업 없음' if data['state']=='작업완료' else '' if action else '현재 단계 진행'),
                          decision=repr(answer.read_text()) if answer.exists() else None,
                          planning=sessions.get('planning'), development=sessions.get('development'), title=(folder/'title.txt').read_text().strip() if (folder/'title.txt').is_file() else folder.name, state=data['state'], question=question.read_text() if pending and question.exists() else ''))
     return rows
@@ -59,11 +61,11 @@ def page():
 
 def handle(method, params):
     if method=='initialize':
-        return {'protocolVersion':params.get('protocolVersion','2025-06-18'),'capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'workflow-inbox','version':'0.4.8'}}
+        return {'protocolVersion':params.get('protocolVersion','2025-06-18'),'capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'workflow-inbox','version':'0.5.0'}}
     if method=='tools/list': return {'tools':[TOOL,ARCHIVE_TOOL,LIST_TOOL]}
     if method=='resources/list': return {'resources':[{'name':'작업함','uri':URI,'mimeType':MIME}]}
     if method=='resources/templates/list': return {'resourceTemplates':[]}
-    if method=='resources/read' and params.get('uri') in (URI, 'ui://workflow/inbox-v8.html', 'ui://workflow/inbox-v7.html', 'ui://workflow/inbox-v6.html', 'ui://workflow/inbox-v5.html', 'ui://workflow/inbox-v4.html', 'ui://workflow/inbox-v3.html', 'ui://workflow/inbox.html', 'ui://workflow/inbox-v2.html'): return {'contents':[{'uri':params['uri'],'mimeType':MIME,'text':page()}]}
+    if method=='resources/read' and params.get('uri') in (URI, 'ui://workflow/inbox-v9.html', 'ui://workflow/inbox-v8.html', 'ui://workflow/inbox-v7.html', 'ui://workflow/inbox-v6.html', 'ui://workflow/inbox-v5.html', 'ui://workflow/inbox-v4.html', 'ui://workflow/inbox-v3.html', 'ui://workflow/inbox.html', 'ui://workflow/inbox-v2.html'): return {'contents':[{'uri':params['uri'],'mimeType':MIME,'text':page()}]}
     if method=='tools/call' and params.get('name')=='set_archive': return change_archive(params.get('arguments',{}))
     if method=='tools/call' and params.get('name') in ('show_inbox','list_inbox'):
         rows=tasks()

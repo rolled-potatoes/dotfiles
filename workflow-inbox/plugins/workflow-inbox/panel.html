@@ -7,7 +7,7 @@ button[aria-pressed=true]{background:CanvasText;color:Canvas}
 summary{line-height:1.8;overflow-wrap:anywhere}.badge{font-size:.78em;border-radius:5px;padding:3px 7px;margin-right:8px;background:#e1e5e9;color:#26313b;white-space:nowrap}
 [data-state=계획중]{background:#e3e7ff;color:#353684}[data-state=계획수정]{background:#ffdfdf;color:#7d2734}
 [data-state=개발대기]{background:#fff0c8;color:#654500}[data-state=개발중]{background:#d3eaff;color:#123f66}
-[data-state=개발완료]{background:#d8efdf;color:#17452b}[data-state=아카이브]{background:#e7dfee;color:#50365f}
+[data-state=작업완료],[data-state=개발완료]{background:#d8efdf;color:#17452b}[data-state=아카이브]{background:#e7dfee;color:#50365f}
 main.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:10px;align-items:start}
 main.cards details{border:1px solid #8887;border-radius:10px;padding:12px}main.cards summary{min-height:48px}
 </style>
@@ -73,7 +73,7 @@ function render(rows) {
     const badge=document.createElement('span');
     badge.className='badge';
     badge.dataset.state=row.state;
-    badge.textContent=row.state;
+    badge.textContent=[row.state, archivedTab ? '' : row.action].filter(Boolean).join(' · ');
     heading.append(badge,document.createTextNode(row.title));
     card.append(heading);
     function line(label, value) {
@@ -96,7 +96,7 @@ function render(rows) {
       container.append(a);
     }
     line('최근 결과', row.result);
-    if (archivedTab) line('보관 전 상태',row.previousState);
+    if (archivedTab) line('보관 전 상태',[row.previousState,row.action].filter(Boolean).join(' · '));
     else line('다음 행동',row.next);
     line('열린 질문',row.question);
     line('확정한 반환값',row.decision);
@@ -193,6 +193,6 @@ window.addEventListener('message', event => {
     send({id:msg.id,result:{}});
   }
 });
-send({id:1,method:'ui/initialize',params:{appInfo:{name:'workflow-inbox',version:'0.4.8'},appCapabilities:{},protocolVersion:'2026-01-26'}});
+send({id:1,method:'ui/initialize',params:{appInfo:{name:'workflow-inbox',version:'0.5.0'},appCapabilities:{},protocolVersion:'2026-01-26'}});
 render(INITIAL_ROWS);
 </script></html>
