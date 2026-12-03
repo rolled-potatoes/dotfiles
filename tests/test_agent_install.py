@@ -34,7 +34,7 @@ class AgentInstallTest(unittest.TestCase):
             run()
             self.assertEqual(snapshot(), installed)
             self.assertFalse((home / ".agents/skills").exists())
-            self.assertFalse((home / "codex-workflow-inbox").exists())
+            self.assertFalse((home / ".local/share/work-goals").exists())
 
 
 if __name__ == "__main__":
