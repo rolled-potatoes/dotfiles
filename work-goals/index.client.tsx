@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import {
   useRpc,
   type PluginClientContext,
   type PluginScreenProps,
   type PluginSidebarItemProps,
 } from "@getpaseo/plugin/client";
-import { SidebarRow } from "@getpaseo/plugin/client/ui";
+import { ExternalLink, SidebarRow } from "@getpaseo/plugin/client/ui";
 import { complete, dispatch, list, type Goal } from "./shared/rpc";
 
 const phases = {
@@ -102,6 +102,21 @@ function Screen({ theme, layout, navigation, host }: PluginScreenProps) {
       </Text>
     </Pressable>
   );
+  function resultLink(g: Goal) {
+    const href = g.result.trim();
+    if (!/^https?:\/\/[^\s]+$/i.test(href)) return line("산출물 · " + g.result);
+    const label =
+      g.kind === "code"
+        ? g.phase === "review"
+          ? "PR 검토하기"
+          : "결과 PR 열기"
+        : "산출물 열기";
+    return (
+      <ExternalLink href={href} onError={(e) => setNotice(String(e))}>
+        {label}
+      </ExternalLink>
+    );
+  }
   const chat = (g: Goal) =>
     button("메인 대화 열기", () => {
       try {
@@ -200,13 +215,7 @@ function Screen({ theme, layout, navigation, host }: PluginScreenProps) {
           {g.phase === "review" && (
             <>
               {line(g.verification)}
-              {g.kind === "artifact" && line("산출물 · " + g.result)}
-              {g.kind === "code" &&
-                button("PR 검토하기", () => {
-                  void Linking.openURL(g.result).catch((e) =>
-                    setNotice(String(e)),
-                  );
-                })}
+              {resultLink(g)}
               {button("완료 처리", () => void finishGoal(g), busy)}
             </>
           )}
@@ -269,13 +278,7 @@ function Screen({ theme, layout, navigation, host }: PluginScreenProps) {
                     "ko-KR",
                   ),
               )}
-              {g.kind === "code"
-                ? button("결과 PR 열기", () => {
-                    void Linking.openURL(g.result).catch((e) =>
-                      setNotice(String(e)),
-                    );
-                  })
-                : line("산출물 · " + g.result)}
+              {resultLink(g)}
             </>
           )}
           {button(opened === g.id ? "상세 접기" : "명세·진행·결정 보기", () =>
@@ -305,7 +308,12 @@ function Screen({ theme, layout, navigation, host }: PluginScreenProps) {
                   )}
                 </View>
               ))}
-              {g.result && line("결과 · " + g.result + "\n" + g.verification)}
+              {g.result && (
+                <>
+                  {g.phase !== "done" && resultLink(g)}
+                  {line("검증 · " + g.verification)}
+                </>
+              )}
               {line("결정과 작업 기록", true)}
               {g.events
                 .slice()
