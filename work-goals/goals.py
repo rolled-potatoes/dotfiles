@@ -28,7 +28,7 @@ def parser():
         "replan": ["reason"], "dispatch": ["revision"], "begin": ["revision"],
         "task": ["key", "title", "criteria"], "claim": ["key", "worker"],
         "review": ["url", "verification"], "deliver": ["result", "verification"],
-        "merged": [],
+        "merged": [], "complete": [],
     }.items():
         sub = commands.add_parser(name)
         sub.add_argument("id")
@@ -103,10 +103,13 @@ def change(g, a):
             require(re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/pull/[1-9]\d*", a.url), "GitHub PR 주소가 필요합니다.")
             pr = pr_info(a.url)
             require(pr["state"] == "OPEN" and pr["headRefName"] == g["revisions"][-1]["branch"], "열린 통합 브랜치 PR을 확인하세요.")
-        g.update(phase="review" if action == "review" else "done",
+        g.update(phase="review",
                  result=a.url if action == "review" else a.result, verification=a.verification)
-    elif action == "merged":
-        require(phase == "review" and pr_info(g["result"])["state"] == "MERGED", "실제 병합된 PR이어야 합니다.")
+    elif action in ("complete", "merged"):
+        require(phase == "review", "결과와 검증 근거를 먼저 제출하세요.")
+        require(action == "complete" or g["kind"] == "code", "병합 확인은 코드 목표에서만 가능합니다.")
+        if g["kind"] == "code":
+            require(pr_info(g["result"])["state"] == "MERGED", "PR을 병합한 뒤 완료 처리하세요.")
         g["phase"] = "done"
     return detail
 
@@ -135,6 +138,8 @@ def execute(db, a):
             return g
         actor = os.environ.get("WORK_GOALS_AGENT")
         require(not actor or actor == g["agent"] or a.cmd == "dispatch", "목표의 메인 대화에서 기록하세요.")
+        if a.cmd == "complete" and g["phase"] == "done":
+            return g
         detail = change(g, a)
     fields = {k: v for k, v in vars(a).items() if k not in ("cmd", "id", "file")}
     g["events"].append(dict(action=a.cmd, at=datetime.now(timezone.utc).isoformat(),

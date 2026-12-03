@@ -7,7 +7,7 @@ import {
   type PluginSidebarItemProps,
 } from "@getpaseo/plugin/client";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
-import { dispatch, list, type Goal } from "./shared/rpc";
+import { complete, dispatch, list, type Goal } from "./shared/rpc";
 
 const phases = {
   planning: "기획 중",
@@ -32,11 +32,14 @@ const actions: Record<string, string> = {
   review: "PR 검토 요청",
   deliver: "산출물 제출",
   merged: "병합 확인",
+  complete: "목표 완료",
 };
 
 function Screen({ theme, layout, navigation, host }: PluginScreenProps) {
   const load = useRpc(list);
   const send = useRpc(dispatch);
+  const finish = useRpc(complete);
+  const [history, setHistory] = useState(false);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [opened, setOpened] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -137,7 +140,27 @@ function Screen({ theme, layout, navigation, host }: PluginScreenProps) {
       setRefresh((n) => n + 1);
     }
   }
-  const needs = goals.filter(
+  async function finishGoal(g: Goal) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    try {
+      const updated = await finish({ id: g.id });
+      setGoals((rows) =>
+        rows.map((row) => (row.id === updated.id ? updated : row)),
+      );
+      setNotice(g.title + " · 완료 기록에 보관했습니다.");
+    } catch (e) {
+      setNotice(g.title + " · " + String(e));
+    } finally {
+      lock.current = false;
+      setBusy(false);
+      setRefresh((n) => n + 1);
+    }
+  }
+  const active = goals.filter((g) => g.phase !== "done");
+  const completed = goals.filter((g) => g.phase === "done");
+  const needs = active.filter(
     (g) =>
       Object.keys(g.questions).length ||
       g.phase === "review" ||
@@ -177,11 +200,14 @@ function Screen({ theme, layout, navigation, host }: PluginScreenProps) {
           {g.phase === "review" && (
             <>
               {line(g.verification)}
-              {button("PR 검토하기", () => {
-                void Linking.openURL(g.result).catch((e) =>
-                  setNotice(String(e)),
-                );
-              })}
+              {g.kind === "artifact" && line("산출물 · " + g.result)}
+              {g.kind === "code" &&
+                button("PR 검토하기", () => {
+                  void Linking.openURL(g.result).catch((e) =>
+                    setNotice(String(e)),
+                  );
+                })}
+              {button("완료 처리", () => void finishGoal(g), busy)}
             </>
           )}
           {chat(g)}
@@ -202,16 +228,56 @@ function Screen({ theme, layout, navigation, host }: PluginScreenProps) {
           )
         : line("확정 후 위임할 목표가 없습니다.")}
       {notice && line(notice)}
-      {line("전체 목표", true)}
+      {button(
+        history
+          ? "진행 목록으로 돌아가기"
+          : "완료 기록 (" + completed.length + ")",
+        () => {
+          setHistory(!history);
+          setOpened(null);
+        },
+      )}
+      {line(history ? "완료 기록" : "진행 중인 목표", true)}
       {loaded &&
+        history &&
+        !completed.length &&
+        line("완료한 목표가 없습니다.")}
+      {loaded &&
+        !history &&
+        !active.length &&
+        completed.length > 0 &&
+        line("진행 중인 목표가 없습니다.")}
+      {loaded &&
+        !history &&
         !goals.length &&
         line(
           "메인 대화에서 목표와 원하는 결과를 설명하고 목표 등록을 요청하세요.",
         )}
-      {goals.map((g) => (
+      {(history ? completed : active).map((g) => (
         <View key={g.id} style={card}>
           {line(g.title, true)}
-          {line(phases[g.phase])}
+          {line(
+            g.phase === "review" && g.kind === "artifact"
+              ? "산출물 검토 대기"
+              : phases[g.phase],
+          )}
+          {g.phase === "done" && (
+            <>
+              {line(
+                "완료일 · " +
+                  new Date(g.events[g.events.length - 1].at).toLocaleDateString(
+                    "ko-KR",
+                  ),
+              )}
+              {g.kind === "code"
+                ? button("결과 PR 열기", () => {
+                    void Linking.openURL(g.result).catch((e) =>
+                      setNotice(String(e)),
+                    );
+                  })
+                : line("산출물 · " + g.result)}
+            </>
+          )}
           {button(opened === g.id ? "상세 접기" : "명세·진행·결정 보기", () =>
             setOpened(opened === g.id ? null : g.id),
           )}

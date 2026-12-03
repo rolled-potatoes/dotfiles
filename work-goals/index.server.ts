@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { list, dispatch } from "./shared/rpc.ts";
+import { list, dispatch, complete } from "./shared/rpc.ts";
 
 const directory = join(homedir(), ".local", "share", "work-goals");
 const run = promisify(execFile);
@@ -20,6 +20,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(dispatch, ({ id, revision }) =>
     invoke("dispatch", "--", id, String(revision)),
   );
+  server.handle(complete, ({ id }) => invoke("complete", "--", id));
   server.addHook("agent.open.before", async ({ request }) => ({
     ...request,
     env: { ...request.env, WORK_GOALS_AGENT: request.agentId },

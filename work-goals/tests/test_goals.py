@@ -44,6 +44,7 @@ class GoalFlow(unittest.TestCase):
 
     def test_whole_spec_decision_and_revisions(self):
         self.create()
+        self.run_cli("complete", ok=False)
         self.run_cli("plan", "p", "정책")
         self.run_cli("approve", self.spec, "integration", ok=False)
         self.run_cli("report", "p", "정책 제안")
@@ -81,9 +82,21 @@ class GoalFlow(unittest.TestCase):
         self.run_cli("report", "a", "원본")
         self.run_cli("claim", "b", "편집자")
         self.run_cli("report", "b", "요약")
-        self.assertEqual(self.run_cli("deliver", "최종 문서", "검토 완료")["phase"], "done")
+        self.assertEqual(self.run_cli("deliver", "최종 문서", "검토 완료")["phase"], "review")
+        self.run_cli("merged", ok=False)
+        done = self.run_cli("complete")
+        self.assertEqual(done["phase"], "done")
+        self.assertEqual(done["result"], "최종 문서")
+        self.assertEqual(done["events"][-1]["action"], "complete")
+        self.assertEqual(self.run_cli("complete"), done)
 
-    def test_review_and_actual_merge(self):
+    def test_completion_of_reviewed_code(self):
+        self.check_pr_completion("complete")
+
+    def test_existing_merge_command(self):
+        self.check_pr_completion("merged")
+
+    def check_pr_completion(self, command):
         self.ready()
         self.run_cli("dispatch", 1)
         self.run_cli("begin", 1)
@@ -93,5 +106,7 @@ class GoalFlow(unittest.TestCase):
         self.stub("gh", """echo '{"state":"OPEN","headRefName":"integration"}'""")
         self.assertEqual(self.run_cli("review", "https://github.com/example/repo/pull/1", "검증 통과")["phase"], "review")
         self.run_cli("merged", ok=False)
+        self.run_cli("complete", ok=False)
+        self.assertEqual(self.run_cli("show")["phase"], "review")
         self.stub("gh", """echo '{"state":"MERGED","headRefName":"integration"}'""")
-        self.assertEqual(self.run_cli("merged")["phase"], "done")
+        self.assertEqual(self.run_cli(command)["phase"], "done")

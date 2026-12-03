@@ -41,3 +41,8 @@ export const dispatch = defineRpc({
   input: z.object({ id: text, revision: z.number().int().positive() }),
   output: goal,
 });
+export const complete = defineRpc({
+  name: "complete",
+  input: z.object({ id: text }),
+  output: goal,
+});
