@@ -1,0 +1,64 @@
+# Role IDs are the delegation names for both providers.
+[claude]
+model = "inherit"
+
+[roles.code_reviewer]
+description = "코드 품질 검토자: 컨벤션, 책임 분리, 의존 방향과 유지보수성을 점검한다."
+codex_model = "gpt-6.1-terra"
+codex_effort = "high"
+
+[roles.policy_reviewer]
+description = "정책·요구사항 검토자: 승인된 범위와 인수조건, 정책 반영을 점검한다."
+codex_model = "gpt-6.2-sol"
+codex_effort = "high"
+
+[roles.reliability_reviewer]
+description = "안정성 검토자: 동시성, 데이터 변경, 외부 연동 등 위험이 있는 작업에서 조건부 호출한다."
+codex_model = "gpt-6.2-astra"
+codex_effort = "high"
+
+[roles.test_reviewer]
+description = "테스트 검토자: 요구사항과 위험을 테스트가 실제로 검증하는지 점검한다."
+codex_model = "gpt-6.1-terra"
+codex_effort = "high"
+
+[roles.tuning_coordinator]
+description = "품질 튜닝 조정자: 독립 연구와 토론을 운영하고 개선안 채택·단일 구현·검증 인계를 조율한다."
+codex_model = "gpt-6.2-sol"
+codex_effort = "high"
+
+[roles.tuning_evans]
+description = "튜닝 공통 전문가: Eric Evans의 공개 원칙을 참고하여 업무 언어·도메인 모델·책임 경계를 연구한다."
+codex_model = "gpt-6.2-sol"
+codex_effort = "high"
+
+[roles.tuning_fowler]
+description = "튜닝 공통 전문가: Martin Fowler의 공개 원칙을 참고하여 변경 용이성과 점진적 개선을 연구한다."
+codex_model = "gpt-6.2-sol"
+codex_effort = "medium"
+
+[roles.tuning_gregg]
+description = "튜닝 조건부 전문가: Brendan Gregg의 공개 방법을 참고하여 성능 가설·병목·실측 근거를 연구한다."
+codex_model = "gpt-6.2-sol"
+codex_effort = "medium"
+
+[roles.tuning_implementer]
+description = "튜닝 전담 구현자: 채택된 개선안을 단독 구현하고 의도 확인과 재검증에 필요한 결과를 제출한다."
+codex_model = "gpt-6.2-sol"
+codex_effort = "medium"
+
+[roles.tuning_kleppmann]
+description = "튜닝 조건부 전문가: Martin Kleppmann의 공개 원칙을 참고하여 데이터 보장과 부분 실패의 설계를 연구한다."
+codex_model = "gpt-6.2-sol"
+codex_effort = "high"
+
+[roles.tuning_ousterhout]
+description = "튜닝 공통 전문가: John Ousterhout의 공개 원칙을 참고하여 복잡도와 추상화의 질을 연구한다."
+codex_model = "gpt-6.2-sol"
+codex_effort = "high"
+
+[delegation.codex]
+coordinator = "spawn_agent의 agent_type에 공통 역할 ID를 지정한다. 중첩 위임 도구나 깊이 한도가 호출을 허용하지 않으면 메인에게 같은 역할 ID와 요청을 전달한다."
+
+[delegation.claude]
+coordinator = "Claude Code에서 조정자는 하위 에이전트를 중첩 호출할 수 없다. 필요한 전문가·전담 구현자의 역할 ID, 전달할 지침과 질문을 메인에게 반환한다. 메인은 Agent 도구의 subagent_type에 해당 역할 ID를 지정해 호출하고 결과를 조정자에게 전달한다."

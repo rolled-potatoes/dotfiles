@@ -20,7 +20,7 @@ HOME="$temporary_home"
 DOTFILES_DIR="$ROOT"
 DRY_RUN=0
 mkdir -p "$HOME/.local/bin"
-ln -s "$ROOT/codex/.local/bin/codex-token-usage" "$HOME/.local/bin/codex-token-usage"
+ln -s "$HOME/dotfiles/codex/.local/bin/codex-token-usage" "$HOME/.local/bin/codex-token-usage"
 source "$ROOT/scripts/bootstrap-lib.sh"
 remove_retired_codex_command
 ! test -L "$HOME/.local/bin/codex-token-usage"

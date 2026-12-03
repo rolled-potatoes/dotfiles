@@ -180,16 +180,66 @@ normalize_agent_links() {
     run ln -sfn "$relative" "$path"
   done < <(find "$root" -type l -print0)
 }
+apply_agent_configuration() {
+  local -a preview=()
+  local mcp_mode=apply
+  if ((DRY_RUN)); then preview+=(--dry-run); mcp_mode=plan; fi
+  if ((DRY_RUN)); then
+    agent_python render-agent-roles.py --check
+  else
+    agent_python render-agent-roles.py
+  fi
+  agent_python prepare-agent-role-links.py --home "$HOME" ${preview[@]+"${preview[@]}"}
+  run mkdir -p "$HOME/.agents/references" "$HOME/.codex" "$HOME/.claude"
+  normalize_agent_links
+  if ((${AGENTS_ONLY:-0})); then
+    # The focused installer only owns the instruction file and its references.
+    local -a STOW_IGNORE_ARGS=("${STOW_IGNORE_ARGS[@]}" '--ignore=(^|/)(skills|scripts)($|/)')
+    stow_package agents "$HOME"
+  else
+    run mkdir -p "$HOME/.agents/scripts"
+    stow_package agents "$HOME"
+  fi
+  stow_package .codex "$HOME/.codex" no-folding
+  stow_package .claude "$HOME/.claude" no-folding
+  agent_python install-claude-instructions.py --home "$HOME" ${preview[@]+"${preview[@]}"}
+  agent_python configure-codex-agents.py "$HOME/.codex/config.toml" "$DOTFILES_DIR/.codex/agents" "$DRY_RUN"
+  configure_provider_mcp "$mcp_mode"
+  remove_legacy_codex_links
+}
+
+agent_python() {
+  local script=$1
+  shift
+  if ((${AGENTS_ONLY:-0})); then
+    python3 "$DOTFILES_DIR/scripts/$script" "$@"
+  else
+    mise exec -- python "$DOTFILES_DIR/scripts/$script" "$@"
+  fi
+}
+
+configure_provider_mcp() {
+  agent_python configure-paseo-mcp.py "$1" --provider codex --config "$HOME/.codex/config.toml" || return 1
+  agent_python configure-paseo-mcp.py "$1" --provider claude --config "$HOME/.claude.json"
+}
+
+verify_agent_configuration() {
+  local shared="$DOTFILES_DIR/agents/.agents/AGENTS.md" role provider
+  agent_python render-agent-roles.py --check || return 1
+  for provider in .agents .codex; do
+    [[ "$HOME/$provider/AGENTS.md" -ef "$shared" ]] || { warn "Check $HOME/$provider/AGENTS.md"; return 1; }
+  done
+  agent_python install-claude-instructions.py --home "$HOME" --verify || return 1
+  for role in "$DOTFILES_DIR"/.codex/agents/*.toml "$DOTFILES_DIR"/.claude/agents/*.md; do
+    [[ "$HOME/${role#"$DOTFILES_DIR/"}" -ef "$role" ]] || { warn "Missing provider link for $role"; return 1; }
+  done
+  agent_python configure-codex-agents.py "$HOME/.codex/config.toml" "$DOTFILES_DIR/.codex/agents" check || return 1
+  configure_provider_mcp check
+}
+
 apply_dotfiles() {
   say '==> 6/8 dotfiles'
-  run mkdir -p "$HOME/.agents/references" "$HOME/.agents/scripts" "$HOME/.codex"
-  normalize_agent_links
-  stow_package agents "$HOME"
-  # Keep machine-specific Codex configuration in ~/.codex.  This package has
-  # only shared instructions and agent roles, so its contents belong below it.
-  stow_package .codex "$HOME/.codex" no-folding
-  run mise exec -- python "$DOTFILES_DIR/scripts/configure-codex-agents.py" "$HOME/.codex/config.toml" "$DOTFILES_DIR/.codex/agents" "$DRY_RUN"
-  remove_legacy_codex_links
+  apply_agent_configuration
   stow_package ghostty "$HOME/.config/ghostty"; stow_package nvim "$HOME/.config/nvim"; stow_package karabiner "$HOME/.config/karabiner"
 }
 install_workflow_inbox() {
@@ -238,6 +288,7 @@ verify_app() { [[ -d "/Applications/$1.app" ]] && say "PASS app: $1 (/Applicatio
 verify_environment() {
   say '==> 8/8 verification'; require_apple_silicon_macos; activate_brew; local failed=0 cmd
   for cmd in brew mise node python zsh rg nvim lazygit codex; do verify_command "$cmd" || failed=1; done
+  verify_agent_configuration || failed=1
   verify_app Ghostty || failed=1
   verify_workflow_inbox && say "PASS Codex workflow inbox" || { warn "Workflow inbox installation incomplete"; failed=1; }
   mise current node >/dev/null 2>&1 || { warn 'mise Node.js is not active'; failed=1; }; mise current python >/dev/null 2>&1 || { warn 'mise Python is not active'; failed=1; }

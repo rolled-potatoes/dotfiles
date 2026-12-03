@@ -2,6 +2,7 @@
 """Register shared Codex roles without rewriting machine-local TOML."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import sys
@@ -33,18 +34,52 @@ def main():
     files = sorted(roles.glob("*.toml"))
     if not files:
         raise ValueError(f"no role files found in {roles}")
-    conflicts = [file.stem for file in files if file.stem in existing]
-    if conflicts:
-        raise ValueError("existing agent settings require manual reconciliation: " + ", ".join(conflicts))
+    # Older installs registered these same source files without marker comments.
+    # Adopt only the exact two-line legacy form and verify its parsed meaning.
+    expected = tomllib.loads(base)
+    for file in files:
+        entry = existing.get(file.stem)
+        if entry is None:
+            continue
+        source = entry.get("config_file") if isinstance(entry, dict) else None
+        if not isinstance(source, str) or set(entry) != {"config_file"} or (
+            config.parent / source
+        ).resolve() != file.resolve():
+            raise ValueError(f"existing agent settings require manual reconciliation: {file.stem}")
+        header = rf'^\[agents\.(?:{re.escape(file.stem)}|"{re.escape(file.stem)}")\][ \t]*\n'
+        base, replaced = re.subn(header + r'^config_file[ \t]*=[^\n]*\n?', "", base, flags=re.M)
+        del expected["agents"][file.stem]
+        remaining = tomllib.loads(base)
+        if not expected["agents"] and "agents" not in remaining:
+            del expected["agents"]
+        if replaced != 1 or remaining != expected:
+            raise ValueError(f"unrecognized legacy agent registration: {file.stem}")
+    if any(file.stem in existing for file in files):
+        # After adopting unmarked entries, rebuild the block at the end of the updated base.
+        starts = []
     block = [BEGIN]
     for file in files:
-        block.extend((f"[agents.{json.dumps(file.stem, ensure_ascii=True)}]", f"config_file = {json.dumps(str(file), ensure_ascii=True)}", ""))
+        role = tomllib.loads(file.read_text(encoding="utf-8"))
+        if role.get("name") != file.stem or not role.get("description"):
+            raise ValueError(f"role name and description required for {file}")
+        block.extend((
+            f"[agents.{json.dumps(file.stem)}]",
+            f"description = {json.dumps(role['description'], ensure_ascii=False)}",
+            f"config_file = {json.dumps(str(file.resolve()), ensure_ascii=False)}",
+            "",
+        ))
     block.append(END)
-    updated = base.rstrip("\n") + ("\n\n" if base else "") + "\n".join(block) + "\n"
+    managed = "\n".join(block) + "\n"
+    if starts:
+        updated = "".join(lines[:starts[0]]) + managed + "".join(lines[ends[0] + 1:])
+    else:
+        updated = base.rstrip("\n") + ("\n\n" if base else "") + managed
     tomllib.loads(updated)
     if updated == original:
         print(f"Codex agent configuration already current: {config}")
         return
+    if sys.argv[3] == "check":
+        raise ValueError("Codex role registration differs from the managed configuration")
     print(f"{'Would update' if dry_run else 'Update'} Codex agent configuration: {config}")
     if dry_run:
         return

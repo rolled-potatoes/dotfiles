@@ -9,12 +9,27 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts/configure-codex-agents.p
 
 
 class ConfigureCodexAgentsTest(unittest.TestCase):
+    def test_adopts_existing_unmarked_real_path(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            roles = root / "roles"
+            roles.mkdir()
+            file = roles / "reviewer.toml"
+            file.write_text('name="reviewer"\ndescription="review"\n')
+            config = root / "config.toml"
+            config.write_text('[agents.reviewer]\nconfig_file = "roles/reviewer.toml"\n[other]\nkeep = true\n')
+            for mode in ("1", "0", "check"):
+                subprocess.run([sys.executable, SCRIPT, config, roles, mode], check=True, capture_output=True)
+            parsed = tomllib.loads(config.read_text())
+            self.assertEqual(parsed["agents"]["reviewer"]["config_file"], str(file.resolve()))
+            self.assertTrue(parsed["other"]["keep"])
+
     def test_preserves_settings_and_updates_idempotently(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             roles = root / 'roles "quoted"'
             roles.mkdir()
-            (roles / "reviewer.toml").write_text('model = "example"\n')
+            (roles / "reviewer.toml").write_text('name = "reviewer"\ndescription = "review changes"\nmodel = "example"\n')
             config = root / "config.toml"
             config.write_text('model = "local"\n[agents.personal]\ndescription = "keep"\n')
 
@@ -28,7 +43,8 @@ class ConfigureCodexAgentsTest(unittest.TestCase):
             data = tomllib.loads(first)
             self.assertEqual(data["model"], "local")
             self.assertEqual(data["agents"]["personal"]["description"], "keep")
-            self.assertEqual(data["agents"]["reviewer"]["config_file"], str(roles / "reviewer.toml"))
+            self.assertEqual(data["agents"]["reviewer"]["description"], "review changes")
+            self.assertEqual(data["agents"]["reviewer"]["config_file"], str((roles / "reviewer.toml").resolve()))
             self.assertEqual(run().returncode, 0)
             self.assertEqual(config.read_text(), first)
             self.assertEqual(len(list(root.glob("config.toml.dotfiles-backup-*"))), 1)

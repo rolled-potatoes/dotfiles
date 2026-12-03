@@ -29,9 +29,24 @@ cd ~/dotfiles
 3. **Homebrew 패키지** — [Brewfile](/Users/rolled-potatoes/dotfiles/Brewfile)의 CLI/cask를 `brew bundle install --no-upgrade`로 설치한다. Node.js/Python은 Brewfile에 넣지 않는다.
 4. **mise** — `mise latest`로 당시의 안정 버전을 확인해 전역 `node`와 `python`을 명시 버전으로 고정한다. 프로젝트의 `mise.toml`, `.tool-versions`, 기타 런타임 설정은 변경하지 않으며 해당 프로젝트 설정이 우선한다.
 5. **zsh 및 oh-my-zsh** — `.zprofile`과 `.zshrc`의 작은 marker 블록으로 Homebrew와 mise를 활성화한다. oh-my-zsh는 Homebrew가 아닌 공식 설치기를 `--unattended --keep-zshrc`로 실행하므로 기존 `.zshrc`를 교체하지 않고, 기본 로그인 셸도 변경하지 않는다.
-6. **dotfile 연결** — GNU Stow로 agent 설정, Codex 전역 지침, Ghostty, Neovim, Karabiner 설정을 연결한다.
+6. **dotfile 연결** — GNU Stow로 공통 지침과 Codex·Claude 역할, Ghostty, Neovim, Karabiner 설정을 연결한다.
 7. **Neovim 복원** — lazy.nvim 잠금 파일의 플러그인 revision을 복원하고, Mason 도구와 Treesitter parser 설치가 완료될 때까지 기다린다.
 8. **검증** — 현재 셸과 새 login zsh, Neovim parser와 Mason 포매터를 점검한다.
+
+## Paseo에서 Codex와 Claude 사용
+
+같은 머신에 설치된 Codex와 Claude Code가 전역 지침과 역할 11개를 공유한다. 필요한 런타임은 Python 3.11 이상과 GNU Stow다. 사용자 설정을 적용할 때는 링크가 계속 유효하도록 유지할 체크아웃에서 실행한다.
+
+```bash
+./install.sh --agents-only --dry-run
+./install.sh --agents-only
+./install.sh --agents-only --verify-only
+```
+
+- 전역 지침은 `agents/.agents/AGENTS.md`에서 수정한다. Codex는 심볼릭 링크로, Claude는 사용자 `CLAUDE.md`의 import로 같은 파일을 읽는다.
+- 역할 본문은 `agent-roles/`에서 수정한다. `python3 scripts/render-agent-roles.py`가 두 프로바이더의 파일을 생성하며 일반 설치에도 이 단계가 포함된다. 원본과 생성 결과를 함께 버전 관리한다. Codex에는 실제 TOML 경로를 등록하고 Claude의 역할 모델은 부모 세션의 모델을 상속한다.
+- Notion과 Atlassian은 사용자 범위 MCP 등록을 확인한다. OAuth 인증은 각 프로바이더에서 수행한다. `node_repl`은 머신에 설치된 호스트 런타임의 연결 상태를 따로 확인한다.
+- 검증 명령은 로컬 등록 상태를 확인한다. 실제 호출은 Paseo에서 각 프로바이더로 새 대화를 열고 대표 리뷰어 위임, 조정자의 전문가 위임, MCP 읽기를 실행해 확인한다.
 
 ## Codex 작업함
 
@@ -96,7 +111,7 @@ Codex는 Homebrew formula가 아니라 cask다. Ghostty와 Karabiner는 GUI 앱�
 
 ## Codex 공통 설정과 개인 설정
 
-이 저장소는 공통 작업 방식과 검토 역할을 제공한다. `.codex/AGENTS.md`는 공통 지침을, `.codex/agents/*.toml`은 역할별 지침과 모델을 정의한다. 독립 검증에는 아래 검토 역할을 사용한다.
+이 저장소는 공통 작업 방식과 검토 역할을 제공한다. 전역 지침 원본은 `agents/.agents/AGENTS.md`, 역할별 지침 원본은 `agent-roles/*.md`이다. `agent-roles/providers.toml`에서 설명과 프로바이더별 설정을 관리한다. 독립 검증에는 아래 검토 역할을 사용한다.
 
 | 검토 역할 | 모델 | reasoning effort | 호출 기준 |
 |---|---|---|---|
@@ -113,14 +128,14 @@ Codex는 Homebrew formula가 아니라 cask다. Ghostty와 Karabiner는 GUI 앱�
 
 설치 후 설정 위치는 `~/.codex/agents/<역할명>.toml`이다. 파일별 링크는 해당 링크가 있는 `~/.codex/agents/`를 기준으로 저장소의 `.codex/agents/`를 가리킨다. 현재 세션에 새 역할이 보이지 않으면 새 세션에서 로딩과 선택 모델을 확인한다.
 
-로컬 Codex CLI 0.167.2 검사에서는 심볼릭 링크를 `config_file`로 지정한 경우 실패했고, 링크가 가리키는 실제 TOML 경로를 명시하면 성공했다. bootstrap은 저장소의 실제 경로를 개인 `~/.codex/config.toml`의 관리 구간에 등록한다. 기존에 동일한 역할을 수동 등록했다면 해당 설정을 확인하고 정리한 뒤 다시 실행한다. 수동 설정 예시는 다음과 같다.
+로컬 Codex CLI 0.167.2 검사에서는 심볼릭 링크를 `config_file`로 지정한 경우 실패했고, 링크가 가리키는 실제 TOML 경로를 명시하면 성공했다. bootstrap은 저장소의 실제 경로를 개인 `~/.codex/config.toml`의 관리 구간에 등록한다. 기존 등록이 같은 원본의 경로만 지정한 경우 설치기가 관리 구간으로 인계한다. 개인 옵션이나 다른 원본 경로가 있으면 해당 역할 이름을 표시하고 중단한다. 수동 설정 예시는 다음과 같다.
 
 ```toml
 [agents.tuning_coordinator]
 config_file = "../dotfiles/.codex/agents/tuning_coordinator.toml"
 ```
 
-튜닝의 다른 역할과 기존 검토 역할도 각각 같은 방식으로 등록하고 새 실행에서 실제 생성과 응답을 확인한다. 기존 역할 등록이 있으면 중복 테이블을 추가하지 않고 해당 경로를 확인한다. bootstrap은 개인 `config.toml`을 자동 수정하지 않는다. 설정 키와 상대 경로 규칙은 [공식 설정 참조](https://learn.chatgpt.com/docs/config-file/config-reference)를 따른다. 앱의 기존 대화에 변경된 설정이 즉시 반영되는지는 별도로 확인해야 한다.
+튜닝의 다른 역할과 기존 검토 역할도 각각 같은 방식으로 등록하고 새 실행에서 실제 생성과 응답을 확인한다. 설치기는 개인 `config.toml`의 역할 관리 구간을 갱신한다. 같은 이름의 수동 설정이 있으면 충돌을 보고한다. 설정 키와 상대 경로 규칙은 [공식 설정 참조](https://learn.chatgpt.com/docs/config-file/config-reference)를 따른다. 앱의 기존 대화에 변경된 설정이 즉시 반영되는지는 별도로 확인해야 한다.
 
 메인 에이전트의 기본 model·effort는 각 머신의 `~/.codex/config.toml`에서 선택한다. 위 검토 역할은 각 파일의 명시적 설정을 사용한다. 계획 모드를 사용하지 않는 경우에는 plan mode 설정을 관리하거나 동기화할 필요가 없다.
 
@@ -151,7 +166,7 @@ $quality-tune 현재 검증을 통과한 변경사항을 튜닝해 주세요.
 
 전문가들은 독립 연구 후 근거로 논박하며 대상 파일을 수정하지 않는다. 조정자가 결정을 취합하고 구현자 한 명이 수정한 뒤 관련 전문가가 의도 반영을 확인한다. 메인이 기존 검토자들을 호출해 최종 변경을 독립 검증한다. 메인도 튜닝 대상 코드는 수정하지 않는다. 쟁점별 최초 논박 1회와 새 근거가 있을 때의 보완·재논박 1회를 기본으로 하며, 현재 유지·보류를 허용한다. 실제 인물의 공개 원칙을 참고한 역할이며 모델 배정은 시범 운영으로 평가할 초기 설정이다.
 
-스킬 원본은 `agents/.agents/skills/quality-tune/`, 설치 위치는 `~/.agents/skills/quality-tune/`다. `agents/openai.yaml`에서 표시 이름과 명시적 호출 정책을 설정한다. 역할 원본은 `.codex/agents/tuning_*.toml`, 설치 위치는 `~/.codex/agents/`다. 설치 후 새 역할이 현재 세션에 없으면 새 세션에서 호출한다. 에이전트 실행 한도는 개인 설정으로 관리한다.
+스킬 원본은 `agents/.agents/skills/quality-tune/`, 설치 위치는 `~/.agents/skills/quality-tune/`다. `agents/openai.yaml`에서 표시 이름과 명시적 호출 정책을 설정한다. 튜닝 역할 원본은 `agent-roles/tuning_*.md`이며 Codex와 Claude용 등록 파일을 생성한다. 설치 후 새 역할이 현재 세션에 없으면 새 세션에서 호출한다. 에이전트 실행 한도는 개인 설정으로 관리한다.
 
 상세 절차와 출처는 [스킬](agents/.agents/skills/quality-tune/SKILL.md)에서 연결한다. 기존 검토 역할과 개인 `config.toml`을 변경하지 않는다. 스킬 호출은 커밋·push·PR·외부 변경을 자동 승인하지 않는다.
 

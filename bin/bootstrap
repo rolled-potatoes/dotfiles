@@ -6,23 +6,30 @@ source "$DOTFILES_DIR/scripts/bootstrap-lib.sh"
 
 usage() {
   cat <<'EOF'
-Usage: ./bin/bootstrap [--dry-run] [--verify-only] [--backup]
+Usage: ./bin/bootstrap [--dry-run] [--verify-only] [--backup] [--agents-only]
 
   --dry-run       Print changes without installing packages or changing files.
   --verify-only   Run validation only; do not change files or install packages.
+  --agents-only   Install only shared instructions, agent roles, and MCP configuration.
   --backup        Permit replacement of a conflicting dotfile by first backing it up.
 EOF
 }
 
-DRY_RUN=0; VERIFY_ONLY=0; ALLOW_BACKUP=0
+DRY_RUN=0; VERIFY_ONLY=0; ALLOW_BACKUP=0; AGENTS_ONLY=0
 while (($#)); do
   case "$1" in
     --dry-run) DRY_RUN=1 ;; --verify-only) VERIFY_ONLY=1 ;;
+    --agents-only) AGENTS_ONLY=1 ;;
     --backup) ALLOW_BACKUP=1 ;;
     -h|--help) usage; exit 0 ;; *) fail "Unknown option: $1 (run ./bin/bootstrap --help)" ;;
   esac
   shift
 done
+
+if ((AGENTS_ONLY)); then
+  if ((VERIFY_ONLY)); then verify_agent_configuration; else apply_agent_configuration; fi
+  exit 0
+fi
 
 preflight
 if ((VERIFY_ONLY)); then verify_environment; exit $?; fi
