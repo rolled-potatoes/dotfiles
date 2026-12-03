@@ -38,10 +38,12 @@ rg -Fqx "$MANAGED_END" "$HOME/.zshrc"
 
 # Existing absolute links to our skills must not block new role references.
 mkdir -p "$HOME/.agents/skills" "$HOME/.agents/references"
-ln -s "$ROOT/agents/.agents/skills/define-ticket-scope" "$HOME/.agents/skills/define-ticket-scope"
+skill_source="$ROOT/agents/.agents/skills/start-development"
+skill_link="$HOME/.agents/skills/start-development"
+ln -s "$skill_source" "$skill_link"
 DRY_RUN=1
 normalize_agent_links
-test "$(readlink "$HOME/.agents/skills/define-ticket-scope")" = "$ROOT/agents/.agents/skills/define-ticket-scope"
+test "$(readlink "$skill_link")" = "$skill_source"
 DRY_RUN=0
 normalize_agent_links
 stow_package agents "$HOME"
@@ -52,19 +54,19 @@ for role in development planning; do
     cmp "$ROOT/agents/.agents/references/$role/$document.md" "$HOME/.agents/references/$role/$document.md"
   done
 done
-test "$(linked_target_path "$HOME/.agents/skills/define-ticket-scope")" = "$ROOT/agents/.agents/skills/define-ticket-scope"
+test "$(linked_target_path "$skill_link")" = "$skill_source"
 cmp "$ROOT/agents/.agents/skills/quality-tune/SKILL.md" "$HOME/.agents/skills/quality-tune/SKILL.md"
 cmp "$ROOT/agents/.agents/skills/quality-tune/agents/openai.yaml" "$HOME/.agents/skills/quality-tune/agents/openai.yaml"
 # A link to a different source is never normalized or overwritten.
-rm "$HOME/.agents/skills/define-ticket-scope"
-ln -s /tmp/unrelated-command "$HOME/.agents/skills/define-ticket-scope"
+rm "$skill_link"
+ln -s /tmp/unrelated-command "$skill_link"
 normalize_agent_links
-test "$(readlink "$HOME/.agents/skills/define-ticket-scope")" = /tmp/unrelated-command
+test "$(readlink "$skill_link")" = /tmp/unrelated-command
 if (stow_package agents "$HOME"); then
   printf '%s\n' 'expected an unrelated agent-link conflict' >&2
   exit 1
 fi
-test "$(readlink "$HOME/.agents/skills/define-ticket-scope")" = /tmp/unrelated-command
+test "$(readlink "$skill_link")" = /tmp/unrelated-command
 
 # The shared Codex package must populate ~/.codex without replacing the
 # machine-local config.toml or putting instructions in the home directory.
