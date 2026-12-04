@@ -99,7 +99,9 @@ configure_zsh() {
   say '==> 5/8 zsh environment'
   replace_managed_block "$HOME/.zprofile" 'if [[ -x /opt/homebrew/bin/brew ]]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"
-fi'
+fi
+typeset -U path
+path+=("$HOME/.local/bin")'
   replace_managed_block "$HOME/.zshrc" 'if ! command -v brew >/dev/null 2>&1 && [[ -x /opt/homebrew/bin/brew ]]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"
 fi
