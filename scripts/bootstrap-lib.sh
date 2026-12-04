@@ -119,6 +119,7 @@ stow_package() {
   local package=$1 target=$2 mode=${3:-} source
   source="$DOTFILES_DIR/$package"
   local -a stow_options=(--restow "${STOW_IGNORE_ARGS[@]}")
+  [[ $package == .codex ]] && stow_options+=('--ignore=^agents($|/)')
   [[ $mode == no-folding ]] && stow_options+=(--no-folding)
   [[ -d $source ]] || return 0
   if [[ -L $target ]]; then fail "$target is linked elsewhere. It will not be replaced; inspect and move it manually."; fi
@@ -232,7 +233,11 @@ verify_agent_configuration() {
     [[ "$HOME/$provider/AGENTS.md" -ef "$shared" ]] || { warn "Check $HOME/$provider/AGENTS.md"; return 1; }
   done
   agent_python install-claude-instructions.py --home "$HOME" --verify || return 1
-  for role in "$DOTFILES_DIR"/.codex/agents/*.toml "$DOTFILES_DIR"/.claude/agents/*.md; do
+  for role in "$DOTFILES_DIR"/.codex/agents/*.toml; do
+    local target="$HOME/.codex/agents/${role##*/}"
+    [[ ! -e $target && ! -L $target ]] || { warn "Duplicate Codex role path: $target"; return 1; }
+  done
+  for role in "$DOTFILES_DIR"/.claude/agents/*.md; do
     [[ "$HOME/${role#"$DOTFILES_DIR/"}" -ef "$role" ]] || { warn "Missing provider link for $role"; return 1; }
   done
   agent_python configure-codex-agents.py "$HOME/.codex/config.toml" "$DOTFILES_DIR/.codex/agents" check || return 1

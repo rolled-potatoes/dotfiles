@@ -73,7 +73,7 @@ Codex는 Homebrew formula가 아니라 cask다. Ghostty와 Karabiner는 GUI 앱�
 - 일반 파일 또는 다른 위치를 향한 심볼릭 링크는 덮어쓰지 않고 중단한다. 파일 충돌을 검토한 뒤 `--backup`으로 실행하면 백업한 다음 교체할 수 있다.
 - 기존 `~/.oh-my-zsh`는 재설치하지 않는다. 기존 `.zshrc`는 공식 installer의 `--keep-zshrc`로 보존한다.
 - 과거 Codex 보조 명령 링크는 이 저장소의 과거 구현을 가리킬 때만 제거한다. 다른 명령을 가리키면 경고만 내고 보존한다.
-- Codex 공통 파일을 `~/.codex/AGENTS.md`와 `~/.codex/agents/`에 연결하고, `~/.codex/config.toml`의 관리 구간에 실제 역할 파일 경로를 등록한다. 기존 설정을 보존하고 변경 전 백업하며, 같은 이름의 개인 역할 설정이 있으면 등록을 중단한다.
+- Codex 전역 지침을 `~/.codex/AGENTS.md`에 연결하고, `~/.codex/config.toml`의 관리 구간에 실제 역할 파일 경로를 등록한다. 기존 설정을 보존하고 변경 전 백업하며, 같은 이름의 개인 역할 설정이 있으면 등록을 중단한다.
 
 충돌을 직접 해결한 뒤에는 같은 명령을 재실행한다.
 
@@ -124,7 +124,7 @@ Codex는 Homebrew formula가 아니라 cask다. Ghostty와 Karabiner는 GUI 앱�
 
 호출 예: “승인된 티켓과 연결 문서, 현재 diff를 기준으로 policy_reviewer, test_reviewer, code_reviewer를 호출하여 독립 검토해주세요. 데이터 정합성 위험이 있으므로 reliability_reviewer도 호출해주세요. 결과를 모두 수집하여 근거를 확인하고, 승인 범위의 문제를 수정한 뒤 해당 검토자에게 재검증을 요청해주세요.”
 
-설치 후 설정 위치는 `~/.codex/agents/<역할명>.toml`이다. 파일별 링크는 해당 링크가 있는 `~/.codex/agents/`를 기준으로 저장소의 `.codex/agents/`를 가리킨다. 현재 세션에 새 역할이 보이지 않으면 새 세션에서 로딩과 선택 모델을 확인한다.
+Codex 공통 역할은 `~/.codex/config.toml`의 `config_file`로만 등록한다. Codex가 `~/.codex/agents/`에서도 역할을 자동으로 읽으므로, 설치기는 이전에 만든 공통 역할 링크를 제거한다. 현재 세션에 새 역할이 보이지 않으면 새 세션에서 로딩과 선택 모델을 확인한다.
 
 로컬 Codex CLI 0.167.2 검사에서는 심볼릭 링크를 `config_file`로 지정한 경우 실패했고, 링크가 가리키는 실제 TOML 경로를 명시하면 성공했다. bootstrap은 저장소의 실제 경로를 개인 `~/.codex/config.toml`의 관리 구간에 등록한다. 기존 등록이 같은 원본의 경로만 지정한 경우 설치기가 관리 구간으로 인계한다. 개인 옵션이나 다른 원본 경로가 있으면 해당 역할 이름을 표시하고 중단한다. 수동 설정 예시는 다음과 같다.
 
@@ -137,7 +137,7 @@ config_file = "../dotfiles/.codex/agents/tuning_coordinator.toml"
 
 메인 에이전트의 기본 model·effort는 각 머신의 `~/.codex/config.toml`에서 선택한다. 위 검토 역할은 각 파일의 명시적 설정을 사용한다. 계획 모드를 사용하지 않는 경우에는 plan mode 설정을 관리하거나 동기화할 필요가 없다.
 
-새 공통 role 파일이 기존 `~/.codex/agents/*.toml`과 충돌하면 bootstrap은 중단한다. 기존 role의 model·effort와 개인 지침을 보존한 뒤, 공통 역할 지침을 병합하거나 백업한 다음 다시 실행한다. `agents` 디렉터리는 파일별로 연결해 개인 role 파일을 추가해도 저장소에 유입되지 않는다. `~/.codex` 전체를 심볼릭 링크하지 않는다.
+새 공통 role 파일이 기존 `~/.codex/agents/*.toml`과 충돌하면 bootstrap은 중단한다. 기존 role의 model·effort와 개인 지침을 보존한 뒤, 공통 역할 지침을 병합하거나 백업한 다음 다시 실행한다. 개인 역할 파일은 `~/.codex/agents/`에서 별도로 관리한다.
 
 ## 개발 품질 튜닝
 

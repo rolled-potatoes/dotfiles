@@ -61,12 +61,11 @@ class AgentRolesTest(unittest.TestCase):
         self.assertTrue(claude.is_symlink())
         for _ in range(2):
             self.prepare()
-            self.stow(".codex")
             self.stow(".claude")
             self.command(sys.executable, SCRIPTS / "configure-codex-agents.py",
                          config, ROOT / ".codex/agents", "0")
         self.assertFalse(claude.is_symlink())
-        self.assertFalse(old.readlink().is_absolute())
+        self.assertFalse(old.is_symlink())
         registered = tomllib.loads(config.read_text())["agents"]
         self.assertEqual(set(registered), ROLES | {"personal", "max_depth"})
         self.assertEqual(registered["max_depth"], 2)
@@ -76,8 +75,8 @@ class AgentRolesTest(unittest.TestCase):
         self.assertEqual({p.stem for p in claude.glob("*.md")}, ROLES)
         for name in ROLES:
             with self.subTest(name=name):
-                file = codex / f"{name}.toml"
-                self.assertTrue(file.is_symlink())
+                self.assertFalse((codex / f"{name}.toml").is_symlink())
+                file = ROOT / ".codex/agents" / f"{name}.toml"
                 self.assertEqual(registered[name]["config_file"], str(file.resolve()))
                 role = tomllib.loads(file.read_text())
                 model = {"code_reviewer": "gpt-6.1-terra", "test_reviewer": "gpt-6.1-terra",
@@ -114,6 +113,7 @@ class AgentRolesTest(unittest.TestCase):
         personal = claude / "policy_reviewer.md"
         personal.write_text("personal")
         self.prepare()
+        self.assertFalse(codex.is_symlink())
         self.stow(".claude", success=False)
         self.assertEqual(personal.read_text(), "personal")
 

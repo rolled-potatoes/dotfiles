@@ -19,12 +19,16 @@ def prepare(home, dry_run):
         if target.is_symlink():
             if target.resolve() != source:
                 raise ValueError(f"inspect unrelated agent directory link: {target}")
-            # Stow will recreate the directory with individual relative links.
             actions.append((target, None))
             continue
         for role in sorted(source.glob(pattern)):
             link = target / role.name
-            if link.is_symlink() and link.resolve() == role and link.readlink().is_absolute():
+            if provider == ".codex":
+                if link.is_symlink() and link.resolve() == role:
+                    actions.append((link, None))
+                elif link.exists() or link.is_symlink():
+                    raise ValueError(f"inspect conflicting Codex role file: {link}")
+            elif link.is_symlink() and link.resolve() == role and link.readlink().is_absolute():
                 actions.append((link, os.path.relpath(role, target)))
     for link, relative in actions:
         print(f"Prepare managed role link: {link}")
