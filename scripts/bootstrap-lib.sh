@@ -261,13 +261,6 @@ verify_environment() {
   for cmd in brew mise node python zsh rg nvim lazygit codex; do verify_command "$cmd" || failed=1; done
   verify_agent_configuration || failed=1
   verify_app Ghostty || failed=1
-  if command -v paseo >/dev/null; then
-    if paseo plugin ls work-goals --json | python3 -c 'import json,sys; sys.exit(not any(p["id"] == "work-goals" and p["status"] == "running" for p in json.load(sys.stdin)))'; then
-      say 'PASS Paseo work-goals'
-    else
-      warn 'Check the Paseo daemon and work-goals plugin'; failed=1
-    fi
-  fi
   mise current node >/dev/null 2>&1 || { warn 'mise Node.js is not active'; failed=1; }; mise current python >/dev/null 2>&1 || { warn 'mise Python is not active'; failed=1; }
   if /bin/zsh -lic 'command -v brew >/dev/null && command -v mise >/dev/null && command -v node >/dev/null && command -v python >/dev/null'; then say 'PASS new login zsh: brew, mise, node, python'; else warn 'New login zsh could not initialize required commands'; failed=1; fi
   if /bin/zsh -ic 'command -v brew >/dev/null && command -v mise >/dev/null && command -v node >/dev/null && command -v python >/dev/null'; then say 'PASS new interactive zsh: brew, mise, node, python'; else warn 'New interactive zsh could not initialize required commands'; failed=1; fi
