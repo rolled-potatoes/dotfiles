@@ -48,6 +48,22 @@ cd ~/dotfiles
 - Notion과 Atlassian은 사용자 범위 MCP 등록을 확인한다. OAuth 인증은 각 프로바이더에서 수행한다. `node_repl`은 머신에 설치된 호스트 런타임의 연결 상태를 따로 확인한다.
 - 검증 명령은 로컬 등록 상태를 확인한다. 실제 호출은 Paseo에서 각 프로바이더로 새 대화를 열고 대표 리뷰어 위임, 조정자의 전문가 위임, MCP 읽기를 실행해 확인한다.
 
+## 워크보드와 Paseo 비서 설치
+
+Codex와 Claude의 워크보드 역할 문서 4개와 `workboard-dispatch` Skill은 `./install.sh --agents-only`로 연결한다. 로컬 Paseo에서 비서 Bot과 역할 프로필까지 사용할 때는 다음 명령을 실행한다.
+
+```bash
+./install.sh --agents-only --with-paseo --dry-run
+WORKBOARD_SOURCE=/absolute/path/to/work-board ./install.sh --agents-only --with-paseo
+./install.sh --agents-only --with-paseo --verify-only
+```
+
+- Paseo 로컬 데몬을 시작하고 신뢰 플러그인과 에이전트용 Paseo 도구를 활성화한다. Node.js와 npm, Paseo CLI가 필요하다. 사용할 Codex·Claude 계정은 해당 머신에서 로그인한다.
+- 새 머신에는 work-board 저장소를 먼저 체크아웃한다. `WORKBOARD_SOURCE`는 Workboard CLI·실행기 또는 플러그인 설치가 필요할 때 사용할 체크아웃이다. 정상 설치된 머신에서는 생략할 수 있다. 설치기는 Workboard의 `install.sh --paseo`를 호출하고, Paseo Bots가 없으면 지정된 Git 판본을 설치한다.
+- 비서 Bot은 이름으로, Codex·Claude용 PO·작업자 프로필은 고정 ID로 찾는다. 다시 실행하면 역할 지침 등 관리 대상 필드만 맞춘다. 기존 Bot의 대화, 메모리, 모델 선택과 다른 이름의 Bot은 보존한다.
+- 검증은 두 프로바이더의 역할 문서·Skill 연결, Workboard CLI와 플러그인, 비서 Bot과 프로필 4개의 설정을 확인한다. 실제 대화 동작은 비서에게 시험 업무 A를 맡기고 배정 응답 직후 B를 보내 확인한다. A의 스펙이 같은 비서 대화에 카드 식별자와 함께 돌아오면 된다.
+- 에이전트에게 맡길 때는 “이 체크아웃에서 워크보드와 Paseo 비서 설치를 미리 확인하고 적용한 뒤 검증해 줘. work-board 경로는 …야”라고 요청한다. 새 설정을 직접 만드는 대신 위 설치 명령을 사용한다.
+
 ## Homebrew 관리 항목
 
 다음은 Homebrew로 관리한다.

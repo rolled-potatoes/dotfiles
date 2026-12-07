@@ -194,6 +194,7 @@ apply_agent_configuration() {
   fi
   agent_python prepare-agent-role-links.py --home "$HOME" ${preview[@]+"${preview[@]}"}
   run mkdir -p "$HOME/.agents/references" "$HOME/.codex" "$HOME/.claude"
+  configure_workboard_skill apply
   normalize_agent_links
   if ((${AGENTS_ONLY:-0})); then
     # The focused installer only owns the instruction file and its references.
@@ -209,6 +210,27 @@ apply_agent_configuration() {
   agent_python configure-codex-agents.py "$HOME/.codex/config.toml" "$DOTFILES_DIR/.codex/agents" "$DRY_RUN"
   configure_provider_mcp "$mcp_mode"
   remove_legacy_codex_links
+  if ((${WITH_PASEO:-0})); then run node "$DOTFILES_DIR/scripts/configure-workboard-paseo.mjs" apply; fi
+}
+
+configure_workboard_skill() {
+  local action=$1 source="$DOTFILES_DIR/agents/.agents/skills/workboard-dispatch" target role
+  for target in "$HOME/.agents/skills/workboard-dispatch" "$HOME/.claude/skills/workboard-dispatch"; do
+    if [[ "$target/SKILL.md" -ef "$source/SKILL.md" ]]; then continue; fi
+    if [[ $action == verify || -e $target || -L $target ]]; then
+      warn "Check Workboard skill: $target"
+      return 1
+    fi
+    run mkdir -p "$(dirname "$target")"
+    run ln -s "$source" "$target"
+  done
+  if [[ $action == verify ]]; then
+    for role in common secretary po worker; do
+      [[ "$HOME/.agents/references/workboard/$role.md" -ef "$DOTFILES_DIR/agents/.agents/references/workboard/$role.md" ]] || {
+        warn "Missing Workboard role: $role"; return 1;
+      }
+    done
+  fi
 }
 
 agent_python() {
@@ -241,7 +263,9 @@ verify_agent_configuration() {
     [[ "$HOME/${role#"$DOTFILES_DIR/"}" -ef "$role" ]] || { warn "Missing provider link for $role"; return 1; }
   done
   agent_python configure-codex-agents.py "$HOME/.codex/config.toml" "$DOTFILES_DIR/.codex/agents" check || return 1
-  configure_provider_mcp check
+  configure_provider_mcp check || return 1
+  configure_workboard_skill verify || return 1
+  if ((${WITH_PASEO:-0})); then node "$DOTFILES_DIR/scripts/configure-workboard-paseo.mjs" verify; fi
 }
 
 apply_dotfiles() {
