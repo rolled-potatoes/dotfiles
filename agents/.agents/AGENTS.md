@@ -35,6 +35,10 @@
 
 - 승인된 기획이나 티켓의 구현을 시작하거나 재개할 때는 첫 파일 수정 전에 개발 시작 스킬(`$HOME/.agents/skills/start-development/SKILL.md`)을 적용하고, 해당 작업 브랜치의 워크트리에서 구현·테스트한다.
 
+## Paseo 플러그인 UI
+
+- Paseo 플러그인의 사용자 화면을 구현하거나 수정할 때는 `paseo-plugin` 스킬과 함께 `$HOME/.agents/skills/paseo-plugin/references/ui-style.md`을 읽는다.
+
 ## 세션 역할
 
 - 사용자가 `역할: 기획`, `역할: 개발` 또는 현재 채팅의 역할을 지정하는 명시적인 요청을 하면 해당 명세를 읽고 현재 메인 에이전트에 적용한다. 관련 질문만으로 역할을 자동 선택하지 않는다.
