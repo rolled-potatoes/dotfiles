@@ -33,7 +33,10 @@ class AgentInstallTest(unittest.TestCase):
             run("--verify-only")
             run()
             self.assertEqual(snapshot(), installed)
-            self.assertFalse((home / ".agents/skills").exists())
+            for provider in [".agents", ".claude"]:
+                skill = home / provider / "skills/workboard-dispatch/SKILL.md"
+                self.assertTrue(skill.samefile(ROOT / "agents/.agents/skills/workboard-dispatch/SKILL.md"))
+            self.assertEqual({p.name for p in (home / ".agents/skills").iterdir()}, {"workboard-dispatch"})
             self.assertFalse((home / ".local/share/work-goals").exists())
 
 
