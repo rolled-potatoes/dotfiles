@@ -1,5 +1,0 @@
-{
-  "id": "work-goals",
-  "name": "목표별 작업",
-  "requirements": { "paseo": ">=0.18.2" }
-}

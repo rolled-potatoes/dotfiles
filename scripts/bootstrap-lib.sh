@@ -99,7 +99,9 @@ configure_zsh() {
   say '==> 5/8 zsh environment'
   replace_managed_block "$HOME/.zprofile" 'if [[ -x /opt/homebrew/bin/brew ]]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"
-fi'
+fi
+typeset -U path
+path+=("$HOME/.local/bin")'
   replace_managed_block "$HOME/.zshrc" 'if ! command -v brew >/dev/null 2>&1 && [[ -x /opt/homebrew/bin/brew ]]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"
 fi
@@ -117,6 +119,7 @@ stow_package() {
   local package=$1 target=$2 mode=${3:-} source
   source="$DOTFILES_DIR/$package"
   local -a stow_options=(--restow "${STOW_IGNORE_ARGS[@]}")
+  [[ $package == .codex ]] && stow_options+=('--ignore=^agents($|/)')
   [[ $mode == no-folding ]] && stow_options+=(--no-folding)
   [[ -d $source ]] || return 0
   if [[ -L $target ]]; then fail "$target is linked elsewhere. It will not be replaced; inspect and move it manually."; fi
@@ -252,7 +255,11 @@ verify_agent_configuration() {
     [[ "$HOME/$provider/AGENTS.md" -ef "$shared" ]] || { warn "Check $HOME/$provider/AGENTS.md"; return 1; }
   done
   agent_python install-claude-instructions.py --home "$HOME" --verify || return 1
-  for role in "$DOTFILES_DIR"/.codex/agents/*.toml "$DOTFILES_DIR"/.claude/agents/*.md; do
+  for role in "$DOTFILES_DIR"/.codex/agents/*.toml; do
+    local target="$HOME/.codex/agents/${role##*/}"
+    [[ ! -e $target && ! -L $target ]] || { warn "Duplicate Codex role path: $target"; return 1; }
+  done
+  for role in "$DOTFILES_DIR"/.claude/agents/*.md; do
     [[ "$HOME/${role#"$DOTFILES_DIR/"}" -ef "$role" ]] || { warn "Missing provider link for $role"; return 1; }
   done
   agent_python configure-codex-agents.py "$HOME/.codex/config.toml" "$DOTFILES_DIR/.codex/agents" check || return 1
@@ -278,13 +285,6 @@ verify_environment() {
   for cmd in brew mise node python zsh rg nvim lazygit codex; do verify_command "$cmd" || failed=1; done
   verify_agent_configuration || failed=1
   verify_app Ghostty || failed=1
-  if command -v paseo >/dev/null; then
-    if paseo plugin ls work-goals --json | python3 -c 'import json,sys; sys.exit(not any(p["id"] == "work-goals" and p["status"] == "running" for p in json.load(sys.stdin)))'; then
-      say 'PASS Paseo work-goals'
-    else
-      warn 'Check the Paseo daemon and work-goals plugin'; failed=1
-    fi
-  fi
   mise current node >/dev/null 2>&1 || { warn 'mise Node.js is not active'; failed=1; }; mise current python >/dev/null 2>&1 || { warn 'mise Python is not active'; failed=1; }
   if /bin/zsh -lic 'command -v brew >/dev/null && command -v mise >/dev/null && command -v node >/dev/null && command -v python >/dev/null'; then say 'PASS new login zsh: brew, mise, node, python'; else warn 'New login zsh could not initialize required commands'; failed=1; fi
   if /bin/zsh -ic 'command -v brew >/dev/null && command -v mise >/dev/null && command -v node >/dev/null && command -v python >/dev/null'; then say 'PASS new interactive zsh: brew, mise, node, python'; else warn 'New interactive zsh could not initialize required commands'; failed=1; fi

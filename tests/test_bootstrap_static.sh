@@ -77,11 +77,12 @@ test -L "$HOME/.codex/AGENTS.md"
 test ! -L "$HOME/.codex/agents"
 for role_file in "$ROOT"/.codex/agents/*.toml; do
   role_name="${role_file##*/}"
-  test -L "$HOME/.codex/agents/$role_name"
-  cmp "$role_file" "$HOME/.codex/agents/$role_name"
+  test ! -L "$HOME/.codex/agents/$role_name"
+  test ! -e "$HOME/.codex/agents/$role_name"
 done
 test ! -e "$HOME/AGENTS.md"
 rg -Fqx 'model = "machine-local-model"' "$HOME/.codex/config.toml"
+mkdir -p "$HOME/.codex/agents"
 printf '%s\n' 'name = "machine-local-role"' > "$HOME/.codex/agents/local.toml"
 stow_package .codex "$HOME/.codex" no-folding
 rg -Fqx 'model = "machine-local-model"' "$HOME/.codex/config.toml"
@@ -106,7 +107,7 @@ trap 'rm -rf "$temporary_home" "$conflict_home"' EXIT
 mkdir -p "$conflict_home/.codex/agents"
 printf '%s\n' '# personal instructions' > "$conflict_home/.codex/AGENTS.md"
 printf '%s\n' 'name = "personal-reviewer"' > "$conflict_home/.codex/agents/code_reviewer.toml"
-if stow --restow --no-folding --target "$conflict_home/.codex" --dir "$ROOT" .codex; then
+if python3 "$ROOT/scripts/prepare-agent-role-links.py" --home "$conflict_home"; then
   printf '%s\n' 'expected a role-file conflict' >&2
   exit 1
 fi

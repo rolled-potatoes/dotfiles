@@ -37,7 +37,6 @@ class AgentInstallTest(unittest.TestCase):
                 skill = home / provider / "skills/workboard-dispatch/SKILL.md"
                 self.assertTrue(skill.samefile(ROOT / "agents/.agents/skills/workboard-dispatch/SKILL.md"))
             self.assertEqual({p.name for p in (home / ".agents/skills").iterdir()}, {"workboard-dispatch"})
-            self.assertFalse((home / ".local/share/work-goals").exists())
 
 
 if __name__ == "__main__":
