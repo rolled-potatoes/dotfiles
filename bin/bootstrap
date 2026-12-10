@@ -29,7 +29,12 @@ while (($#)); do
 done
 
 if ((AGENTS_ONLY)); then
-  if ((VERIFY_ONLY)); then verify_agent_configuration; else apply_agent_configuration; fi
+  if ((VERIFY_ONLY)); then
+    verify_agent_configuration
+  else
+    apply_agent_configuration
+    if ((!DRY_RUN)); then verify_agent_skills; fi
+  fi
   exit 0
 fi
 

@@ -183,6 +183,36 @@ normalize_agent_links() {
     run ln -sfn "$relative" "$path"
   done < <(find "$root" -type l -print0)
 }
+remove_retired_agent_skill_links() {
+  local provider path target expected
+  expected="$(canonical_path "$DOTFILES_DIR/agents/.agents/skills/create-prompt")"
+  for provider in .agents .claude .codex; do
+    path="$HOME/$provider/skills/create-prompt"
+    [[ -L $path ]] || continue
+    target="$(linked_target_path "$path")" || {
+      warn "Cannot resolve retired skill link; leaving untouched: $path"; continue;
+    }
+    if [[ $target == "$expected" ]]; then
+      say "Remove retired skill link: $path -> $target"
+      run rm "$path"
+    else
+      warn "Retired skill name points elsewhere; leaving untouched: $path -> $target"
+    fi
+  done
+}
+verify_agent_skills() {
+  local provider path failed=0
+  for provider in .agents .claude .codex; do
+    for path in "$HOME/$provider/skills/"*; do
+      [[ -L $path || -L $path/SKILL.md ]] || continue
+      if [[ ! -f $path/SKILL.md || ! -r $path/SKILL.md ]]; then
+        warn "Skill entrypoint is missing or unreadable: $path/SKILL.md"
+        failed=1
+      fi
+    done
+  done
+  ((failed == 0))
+}
 apply_agent_configuration() {
   local -a preview=()
   local mcp_mode=apply
@@ -194,6 +224,7 @@ apply_agent_configuration() {
   fi
   agent_python prepare-agent-role-links.py --home "$HOME" ${preview[@]+"${preview[@]}"}
   run mkdir -p "$HOME/.agents/references" "$HOME/.codex" "$HOME/.claude"
+  remove_retired_agent_skill_links
   configure_workboard_skill apply
   normalize_agent_links
   if ((${AGENTS_ONLY:-0})); then
@@ -254,6 +285,9 @@ verify_agent_configuration() {
   for provider in .agents .codex; do
     [[ "$HOME/$provider/AGENTS.md" -ef "$shared" ]] || { warn "Check $HOME/$provider/AGENTS.md"; return 1; }
   done
+  [[ "$HOME/.agents/references/workflow.md" -ef "$DOTFILES_DIR/agents/.agents/references/workflow.md" ]] || {
+    warn "Missing shared workflow reference: $HOME/.agents/references/workflow.md"; return 1;
+  }
   agent_python install-claude-instructions.py --home "$HOME" --verify || return 1
   for role in "$DOTFILES_DIR"/.codex/agents/*.toml; do
     local target="$HOME/.codex/agents/${role##*/}"
@@ -265,6 +299,7 @@ verify_agent_configuration() {
   agent_python configure-codex-agents.py "$HOME/.codex/config.toml" "$DOTFILES_DIR/.codex/agents" check || return 1
   configure_provider_mcp check || return 1
   configure_workboard_skill verify || return 1
+  verify_agent_skills || return 1
   if ((${WITH_PASEO:-0})); then node "$DOTFILES_DIR/scripts/configure-workboard-paseo.mjs" verify; fi
 }
 

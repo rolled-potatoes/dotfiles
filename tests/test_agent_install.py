@@ -9,6 +9,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class AgentInstallTest(unittest.TestCase):
+    def install(self, home, *options, check=True):
+        return subprocess.run(
+            [ROOT / "install.sh", "--agents-only", *options],
+            cwd=ROOT, env={**os.environ, "HOME": str(home)},
+            capture_output=True, text=True, check=check,
+        )
+
     def test_focused_install_and_verification(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
@@ -37,6 +44,71 @@ class AgentInstallTest(unittest.TestCase):
                 skill = home / provider / "skills/workboard-dispatch/SKILL.md"
                 self.assertTrue(skill.samefile(ROOT / "agents/.agents/skills/workboard-dispatch/SKILL.md"))
             self.assertEqual({p.name for p in (home / ".agents/skills").iterdir()}, {"workboard-dispatch"})
+            workflow = home / ".agents/references/workflow.md"
+            self.assertTrue(workflow.samefile(ROOT / "agents/.agents/references/workflow.md"))
+            workflow.unlink()
+            result = self.install(home, "--verify-only", check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Missing shared workflow reference", result.stderr)
+
+    def test_retired_links_are_removed_without_removing_personal_skills(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory).resolve()
+            for provider in (".agents", ".claude", ".codex"):
+                (home / provider / "skills").mkdir(parents=True)
+            legacy = home / ".agents/skills/create-prompt"
+            source = ROOT / "agents/.agents/skills/create-prompt"
+            legacy.symlink_to(os.path.relpath(source, legacy.parent))
+            personal = home / "personal-skill"
+            personal.mkdir()
+            (personal / "SKILL.md").write_text("Personal skill\n")
+            custom = home / ".claude/skills/create-prompt"
+            custom.symlink_to(personal)
+            custom_directory = home / ".codex/skills/create-prompt"
+            custom_directory.mkdir()
+            (custom_directory / "SKILL.md").write_text("Another personal skill\n")
+            unrelated = home / ".agents/skills/personal-notes"
+            unrelated.mkdir()
+            note = home / ".agents/skills/notes.txt"
+            note.write_text("Personal notes\n")
+
+            self.install(home, "--dry-run")
+            self.assertTrue(legacy.is_symlink())
+            self.assertNotEqual(self.install(home, "--verify-only", check=False).returncode, 0)
+            self.assertTrue(legacy.is_symlink())
+            self.install(home)
+            self.assertFalse(legacy.is_symlink())
+            self.assertTrue(custom.is_symlink())
+            self.assertTrue(custom_directory.is_dir())
+            self.assertTrue(unrelated.is_dir())
+            self.assertEqual(note.read_text(), "Personal notes\n")
+            self.install(home, "--verify-only")
+
+    def test_broken_skill_link_fails_install_and_verify_without_removal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.install(home)
+            for provider in (".agents", ".claude", ".codex"):
+                bad_link = home / provider / "skills/personal"
+                bad_link.parent.mkdir(exist_ok=True)
+                bad_link.symlink_to(home / "absent-skill")
+                for options in (("--verify-only",), ()):
+                    with self.subTest(provider=provider, options=options):
+                        result = self.install(home, *options, check=False)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn(str(bad_link / "SKILL.md"), result.stderr)
+                        self.assertTrue(bad_link.is_symlink())
+                bad_link.unlink()
+            skill = home / ".agents/skills/local-skill"
+            skill.mkdir()
+            entrypoint = skill / "SKILL.md"
+            entrypoint.symlink_to(home / "absent-entrypoint.md")
+            result = self.install(home, "--verify-only", check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(str(entrypoint), result.stderr)
+            self.assertTrue(entrypoint.is_symlink())
+            entrypoint.unlink()
+            self.install(home, "--verify-only")
 
 
 if __name__ == "__main__":
