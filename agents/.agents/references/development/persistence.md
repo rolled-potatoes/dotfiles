@@ -65,7 +65,7 @@
 |---|---|
 | progress.md | 큰 작업의 시작·완료·중단·재개 등 순서가 중요한 변화 |
 | decisions.md | 주요 결정의 확정·변경·번복 |
-| verification.md | 검증 계획 합의·변경, 사용자 결과·재검증 보고 |
+| verification.md | 검증 계획 합의·변경, 직접 검사와 사용자 결과·재검증 보고 |
 | external-actions.md | 사용자 결정·완료 보고, 순서가 중요한 활동의 상태 변화 |
 | session.md | 마지막 갱신 시각만 기록하고 상세 이력은 각 파일에 둠 |
 | scope.md | 현재 기준을 유지하고 변경 이력은 decisions.md로 연결 |
