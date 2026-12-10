@@ -18,7 +18,7 @@ description: 비서가 수락된 워크보드 업무를 PO에게 위임하거나
 
 ## PO
 
-- workboard task show로 현재 판본과 실행 이력을 확인한다. task edit로 spec, instruction, acceptance를 저장하고 expected-revision으로 충돌을 확인한다. 분할 시 task create --parent-id와 task depend를 사용한다. 기존 링크를 보존한다.
+- workboard task show로 현재 판본과 실행 이력을 확인한다. [기획 파일 작성 규칙](../../references/planning/files.md)에 따라 사용자 결과·대표 동작을 spec에, 작업자에게 맡길 범위를 instruction에, 관찰 가능한 확인 방법을 acceptance에 저장한다. task edit의 expected-revision으로 충돌을 확인한다. 이 세 가지가 정해지면 task create --parent-id와 task depend로 구현 작업을 나눈다. 기존 링크를 보존한다.
 
 ### 검토 요청 등록
 
