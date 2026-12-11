@@ -5,7 +5,7 @@ description: 기획안과 개발 명세의 결과를 바꿀 의도나 정책을 
 
 # 의도와 정책 인터뷰
 
-[Addy Osmani의 interview-me 원본](https://github.com/addyosmani/agent-skills/blob/main/skills/interview-me/SKILL.md)을 질문 기법의 출처로 삼고, 이 저장소의 초안 검토·인계 절차에 맞춰 적용한다.
+인터뷰는 아래 절차를 따른다. 스킬을 적용할 때 외부 원본을 조회할 필요가 없다.
 
 ## 질문할 때
 
