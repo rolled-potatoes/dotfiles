@@ -15,3 +15,6 @@ ghostty/themes/CascadiaCode-*.zip
 agents/.agents/.skill-lock.json
 
 nvim.log
+
+specs/*
+developments/*
