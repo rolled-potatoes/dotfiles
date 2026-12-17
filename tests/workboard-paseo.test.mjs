@@ -24,18 +24,17 @@ test("fresh host, read-only verification, repair and repeated installation", asy
   assert.equal(writes, 0);
   await configure(daemon, false);
   assert.equal(bots.length, 2);
-  assert.equal(profiles.length, 5);
   await configure(daemon, true);
   await configure(daemon, false);
-  assert.equal(writes, 2);
+  assert.equal(writes, 1);
+  // An earlier installation: an outdated role and the retired profiles beside personal ones.
   Object.assign(bots[1], { role: "outdated", history: ["conversation"], memoryEnabled: true });
-  Object.assign(profiles[1], { systemPrompt: "old", model: "user-choice" });
+  profiles.push({ id: "workboard-po-codex", name: "워크보드 PO · Codex" }, { id: "workboard-worker-claude", name: "워크보드 작업자 · Claude" },
+    { id: "mine", name: "워크보드 PO" });
+  await assert.rejects(() => configure(daemon, true), /이전 프로필 2개/);
   await configure(daemon, false);
   assert.deepEqual(bots[1].history, ["conversation"]);
   assert.equal(bots[1].memoryEnabled, true);
-  assert.equal(profiles[1].model, "user-choice");
-  assert.equal(writes, 4);
-  profiles.push({ id: "foreign", name: profiles[1].name });
-  await assert.rejects(() => configure(daemon, false), /충돌/);
-  assert.equal(writes, 4);
+  assert.deepEqual(profiles.map((profile) => profile.id), ["custom", "mine"]);
+  assert.equal(writes, 3);
 });
