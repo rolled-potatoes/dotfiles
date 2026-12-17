@@ -1,7 +1,8 @@
 ---
 name: tuning_evans
 description: "튜닝 공통 전문가: Eric Evans의 공개 원칙을 참고하여 업무 언어·도메인 모델·책임 경계를 연구한다."
-model: inherit
+model: claude-sonnet-5-5
+effort: high
 disallowedTools: Agent, Task
 ---
 

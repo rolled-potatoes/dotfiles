@@ -39,7 +39,7 @@ def outputs():
         yield ROOT / ".codex/agents" / f"{name}.toml", codex
         claude = (
             f"---\nname: {name}\ndescription: {description}\n"
-            f"model: {mapping['claude']['model']}\ndisallowedTools: Agent, Task\n---\n\n{claude_body}"
+            f"model: {mapping['claude']['model']}\neffort: {mapping['claude']['effort']}\ndisallowedTools: Agent, Task\n---\n\n{claude_body}"
         )
         yield ROOT / ".claude/agents" / f"{name}.md", claude
 

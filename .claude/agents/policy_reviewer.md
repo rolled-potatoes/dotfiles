@@ -1,7 +1,8 @@
 ---
 name: policy_reviewer
 description: "정책·요구사항 검토자: 승인된 범위와 인수조건, 정책 반영을 점검한다."
-model: inherit
+model: claude-sonnet-5-5
+effort: high
 disallowedTools: Agent, Task
 ---
 

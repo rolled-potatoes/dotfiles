@@ -1,7 +1,8 @@
 ---
 name: tuning_implementer
 description: "튜닝 전담 구현자: 채택된 개선안을 단독 구현하고 의도 확인과 재검증에 필요한 결과를 제출한다."
-model: inherit
+model: claude-sonnet-5-5
+effort: high
 disallowedTools: Agent, Task
 ---
 
