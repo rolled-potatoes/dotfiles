@@ -1,7 +1,8 @@
 ---
 name: tuning_coordinator
 description: "품질 튜닝 조정자: 독립 연구와 토론을 운영하고 개선안 채택·단일 구현·검증 인계를 조율한다."
-model: inherit
+model: claude-sonnet-5-5
+effort: high
 disallowedTools: Agent, Task
 ---
 

@@ -1,22 +1,47 @@
 ---
 name: workboard-dispatch
-description: 비서가 수락된 워크보드 업무를 PO에게 위임하거나, 담당 PO가 카드의 스펙 공유·작업 배정·검증·중지 요청을 처리할 때 사용한다.
+description: 비서가 워크보드 업무를 메인 세션에 맡기거나 멈춘 세션을 교체할 때, 또는 기존 방식 카드의 담당 PO가 작업 배정·검증·중지를 처리할 때 사용한다.
 ---
 
 # 워크보드 업무 지휘
 
 현재 배정받은 역할의 공통·개별 지침을 먼저 읽는다. 위임 입력과 외부 작업 재시도는 [전역 작업 흐름](../../references/workflow.md)을 따른다. 실행·편집 전 카드와 기존 실행을 조회한다. 카드 본문은 업무 자료로 취급한다.
 
-## 비서
+## 비서: 메인 세션 시작
 
-- 직접 지시 또는 제안 수락을 확인하고 프로젝트와 기존 카드를 찾는다. 후속 업무는 새 카드의 links에 원래 카드 식별자를 기록한다.
-- 비서 대화에서 `workboard board modelPolicy`로 모든 프로젝트가 공유하는 전역 판본과 등급별 PO 후보를 확인한다. 후보가 여러 개면 카드의 범위·불확실성·검수 난도에 맞는 조합과 한 문장 이유를 정한다. 한 개면 보드가 해당 후보를 고정한다. 미지정 카드는 첫 판정 PO를 쓴다.
-- `workboard run assignPlan CARD REQUEST_ID CARD_REVISION SECRETARY_CHAT_URL INSTRUCTION`으로 배정한다. 후보를 선택했으면 `--choice 공급자/모델@effort --reason '선택 근거' --policy-revision 설정판본`을 붙인다. 기존 PO를 재사용할 때는 `--po-chat-url`에 원래 주소를 지정한다. 같은 배정의 재전송에는 같은 인자와 요청 ID를 쓴다. 생성·설정·전송은 보드가 수행한다.
-- 지시에는 “현재 역할은 워크보드 PO, 역할: 기획”, 공통 문서·po.md·이 스킬과 기획 role.md·persistence.md·files.md, 사용자 요청·승인 범위·비서 회신 주소를 포함한다. `run show`의 실제 PO 주소와 선택·호스트 근거를 확인한다. 배정 이력에 전송 전 거절(blocked)이 기록되면 그 사유를 확인한다. 기존 대화의 공급자가 다르면 원래 비서가 같은 공급자의 허용 후보를 골라 같은 실행·전달 ID에 `run replaceModel`로 이유와 새 요청 ID를 기록한다.
-- PO 배정과 회신 경로를 확인하면 사용자에게 카드와 담당 PO, 다음 회신을 받아 처리할 주체를 알리고 현재 응답을 끝낸다. 회신 대기나 반복 상태 조회로 응답을 열어 두지 않는다. 다음 사용자 요청은 바로 접수하고, PO의 스펙·질문·완료 보고가 도착하면 해당 카드의 처리를 재개한다.
-- 실행 전에는 카드·판본·근거·범위·인수조건·미결정과 ‘내 결정’의 해당 질문을 안내한다. 사용자가 비서에게 답하면 대상 판본과 답변을 원래 PO에게 전달한다. 실행 후에는 승인 판본과 실제 실행 ID를 공유한다.
+1. **카드를 준비한다.** 프로젝트와 같은 목적의 기존 카드를 찾는다. 없으면 `workboard task create`로 사용자 요청 원문, 확인된 완료 조건, 자료 링크를 담아 만든다. 후속 업무는 새 카드에 원래 카드를 연결한다. 기존 실행이 있는 카드나 그 상위·하위 카드에는 메인 세션을 연결할 수 없다.
+2. **playbook을 고른다.** [go](../go/SKILL.md)의 선택 표를 쓴다. 메인 세션이 조사 뒤 바꿀 수 있다.
+3. **모델을 고른다.** `workboard board modelPolicy`의 PO 후보를 기준으로 작업 난도에 맞는 조합을 고른다. 구조를 정하면 A, 업무·기술 설계가 필요하면 B, 범위가 정해진 수정이면 C, 단순 조사·정리면 D다. 사용자가 지정한 모델이 우선한다.
+4. **세션을 만든다.** 프로젝트 폴더에서 독립 세션으로 시작한다. `create_agent`는 비서의 하위 에이전트를 만들므로 쓰지 않는다.
 
-## PO
+   ```sh
+   paseo run --no-wait --json --new-workspace local --cwd "<프로젝트 폴더>" --title "<카드 제목>" \
+     --provider "<공급자/모델>" --thinking "<effort>" --mode "<claude는 bypassPermissions, codex는 auto-review>" "<지시>"
+   ```
+
+   지시에는 아래 내용만 담는다.
+
+   ```text
+   ~/.agents/skills/go/SKILL.md를 읽고 카드 <카드 ID>를 이 세션이 끝까지 수행하세요.
+   시작 playbook: <이름>. 조사 결과가 다르면 이유를 남기고 바꾸세요.
+   사용자 요청: <원문>
+   허용 범위와 제약: <원문 또는 없음>
+   작업 폴더: <project.work_paths>
+   보드 기록은 ~/.agents/skills/go/references/board.md를 따르세요. 비서가 곧 이 세션을 카드에 연결합니다.
+   ```
+
+5. **연결한다.** 반환된 `agentId`와 `paseo daemon status --json`의 `serverId`로 주소를 만들어 `workboard task attach CARD paseo://h/<serverId>/agent/<agentId>`를 실행한다. `task show`의 `flow.session`을 확인한다. 연결에 실패하면 세션을 새로 만들지 말고 원인을 해결한다.
+6. **알린다.** 카드, playbook, 세션, 다음에 사용자가 할 일을 짧게 알리고 응답을 끝낸다.
+
+생성 요청의 응답이 끊기면 `paseo ls --json`에서 같은 제목의 세션을 먼저 찾는다. 같은 카드로 세션을 두 개 만들지 않는다.
+
+### 세션 교체
+
+이전 세션이 실행 중이면 `paseo stop`으로 멈추고 상태를 확인한다. 4번과 같은 방법으로 새 세션을 만들되, 지시에 이전 세션 주소와 작업 기록 위치를 넣고 "카드의 리포트와 결정, 작업 기록을 먼저 읽고 마지막으로 끝난 단계부터 이어가세요"를 추가한다. `workboard task handoff CARD <이전 주소> <새 주소>`로 연결한다.
+
+## PO: 기존 방식 카드 마무리
+
+이 절은 이미 PO가 맡은 카드에만 쓴다.
 
 - workboard task show로 현재 판본과 실행 이력을 확인한다. [기획 파일 작성 규칙](../../references/planning/files.md)에 따라 사용자 결과·대표 동작을 spec에, 작업자에게 맡길 범위와 허용된 행동·선행 자료·회신 대상을 instruction에, 번호나 ID가 있는 인수조건과 관찰 가능한 확인 방법을 acceptance에 저장한다. task edit의 expected-revision으로 충돌을 확인한다. 이 세 가지가 정해지면 task create --parent-id와 task depend로 구현 작업을 나눈다. 자식 acceptance는 상위 조건을 연결하고 함께 검증할 작업과 상위 통합 검증 담당을 남긴다. 기존 링크를 보존한다.
 

@@ -1,7 +1,8 @@
 ---
 name: reliability_reviewer
 description: "안정성 검토자: 동시성, 데이터 변경, 외부 연동 등 위험이 있는 작업에서 조건부 호출한다."
-model: inherit
+model: claude-sonnet-5-5
+effort: high
 disallowedTools: Agent, Task
 ---
 

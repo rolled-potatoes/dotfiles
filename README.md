@@ -44,7 +44,7 @@ cd ~/dotfiles
 ```
 
 - 전역 지침은 `agents/.agents/AGENTS.md`에서 수정한다. Codex는 심볼릭 링크로, Claude는 사용자 `CLAUDE.md`의 import로 같은 파일을 읽는다.
-- 역할 본문은 `agent-roles/`에서 수정한다. `python3 scripts/render-agent-roles.py`가 두 프로바이더의 파일을 생성하며 일반 설치에도 이 단계가 포함된다. 원본과 생성 결과를 함께 버전 관리한다. Codex에는 실제 TOML 경로를 등록하고 Claude의 역할 모델은 부모 세션의 모델을 상속한다.
+- 역할 본문은 `agent-roles/`에서 수정한다. `python3 scripts/render-agent-roles.py`가 두 프로바이더의 파일을 생성하며 일반 설치에도 이 단계가 포함된다. 원본과 생성 결과를 함께 버전 관리한다. Codex에는 실제 TOML 경로를 등록하고 Claude의 역할 모델과 effort는 `agent-roles/providers.toml`의 `[claude]`에서 정한다.
 - Notion과 Atlassian은 사용자 범위 MCP 등록을 확인한다. OAuth 인증은 각 프로바이더에서 수행한다. `node_repl`은 머신에 설치된 호스트 런타임의 연결 상태를 따로 확인한다.
 - 검증 명령은 로컬 등록 상태를 확인한다. 실제 호출은 Paseo에서 각 프로바이더로 새 대화를 열고 대표 리뷰어 위임, 조정자의 전문가 위임, MCP 읽기를 실행해 확인한다.
 

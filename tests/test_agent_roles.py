@@ -91,7 +91,7 @@ class AgentRolesTest(unittest.TestCase):
                 metadata = dict(line.split(": ", 1) for line in fields.splitlines())
                 self.assertEqual(metadata["name"], name)
                 self.assertEqual(json.loads(metadata["description"]), role["description"])
-                self.assertEqual(metadata["model"], "inherit")
+                self.assertEqual((metadata["model"], metadata["effort"]), ("claude-sonnet-5-5", "high"))
                 self.assertEqual(metadata["disallowedTools"], "Agent, Task")
                 source = (ROOT / "agent-roles" / f"{name}.md").read_text()
                 self.assertIn(source, body)

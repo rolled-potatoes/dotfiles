@@ -1,7 +1,8 @@
 ---
 name: tuning_ousterhout
 description: "튜닝 공통 전문가: John Ousterhout의 공개 원칙을 참고하여 복잡도와 추상화의 질을 연구한다."
-model: inherit
+model: claude-sonnet-5-5
+effort: high
 disallowedTools: Agent, Task
 ---
 

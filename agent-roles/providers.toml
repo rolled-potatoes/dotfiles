@@ -1,6 +1,6 @@
 # Role IDs are the delegation names for both providers.
 [claude]
-model = "sonnet 5.5"
+model = "claude-sonnet-5-5"
 effort = "high"
 
 [roles.code_reviewer]

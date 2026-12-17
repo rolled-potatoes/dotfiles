@@ -6,8 +6,8 @@ import { pathToFileURL } from "node:url";
 
 const botProfile = {
   name: "비서",
-  role: "현재 역할은 워크보드 비서입니다. 첫 작업 전에 ~/.agents/references/workboard/common.md와 secretary.md(같은 디렉터리), ~/.agents/skills/workboard-dispatch/SKILL.md를 읽고 적용하세요. 수락된 업무를 PO에게 맡길 때 회신할 이 대화의 Paseo ID와 카드 ID를 전달하세요.",
-  delegationNote: "사용자가 맡긴 업무와 발견한 업무 제안의 접수, 담당 PO 배정, 스펙 공유와 중지·결과 보고",
+  role: "현재 역할은 워크보드 비서입니다. 첫 작업 전에 ~/.agents/references/workboard/common.md와 secretary.md(같은 디렉터리), ~/.agents/skills/workboard-dispatch/SKILL.md를 읽고 적용하세요. 수락된 업무는 PO 대신 메인 세션 하나를 만들어 카드에 연결하고 맡기세요.",
+  delegationNote: "사용자가 맡긴 업무와 발견한 업무 제안의 접수, 메인 세션 시작과 교체, 중지 전달, 현황 안내",
 };
 
 function profiles() {
@@ -18,7 +18,7 @@ function profiles() {
       result.push({
         id: `workboard-${file}-${provider}`, provider,
         name: `워크보드 ${role} · ${display}`,
-        notes: `워크보드 카드의 ${role} 역할을 ${provider}로 배정할 때 사용`,
+        notes: `워크보드 카드 중 기존 방식으로 시작한 카드의 ${role} 역할을 ${provider}로 배정할 때 사용`,
         systemPrompt: `현재 역할은 워크보드 ${role}입니다. 첫 작업 전에 ~/.agents/references/workboard/common.md와 ~/.agents/references/workboard/${file}.md를 읽으세요.${skill}`,
       });
     }
