@@ -1,6 +1,6 @@
 ---
 name: go
-description: 업무 요청에 맞는 playbook을 골라 끝까지 수행한다. 사용자가 go를 호출하거나 기능 개발, 버그 수정, UI 시안 반영, 리팩터링·버전 변경, 기획·티켓 작성, 기술 설계, 오류 원인 분석, 코드·정책 조사, 보안 점검, 커밋·push·PR, 스킬·지침 수정, 작업 회고를 요청할 때 사용한다.
+description: 업무 요청에 맞는 playbook을 골라 끝까지 수행한다. 사용자가 go를 호출하거나 기능 개발, 버그 수정, UI 시안 반영, 리팩터링·버전 변경, 기획·티켓 작성, 들어온 업무의 티켓 생성, 기술 설계, 오류 원인 분석, 코드·정책 조사, 보안 점검, 커밋·push·PR, 스킬·지침 수정, 작업 회고를 요청할 때 사용한다.
 ---
 
 # 요청을 playbook으로 수행하기
@@ -20,7 +20,8 @@ description: 업무 요청에 맞는 playbook을 골라 끝까지 수행한다. 
 | 잘못된 동작을 고친다 | [버그 수정](playbooks/fix-bug.md) |
 | 화면의 모양을 시안이나 지정한 값에 맞추거나 차이를 점검한다 | [UI 시안 반영](playbooks/apply-design.md) |
 | 동작은 그대로 두고 구조·성능·버전을 개선한다 | [동작 유지 개선](playbooks/improve-code.md) |
-| 요구사항, 범위, 인수조건, 티켓을 정한다 | [기획·티켓 정의](playbooks/define-work.md) |
+| 요구사항, 범위, 인수조건을 정한다 | [기획·티켓 정의](playbooks/define-work.md) |
+| 슬랙 등으로 들어온, 할 일이 정해진 업무를 티켓으로 등록한다 | [티켓 생성](playbooks/create-ticket.md) |
 | 구현 방식이나 시스템 구조를 정한다 | [기술 설계](playbooks/design-solution.md) |
 | 문제의 원인과 해결 방향을 안다 | [원인 분석](playbooks/analyze-cause.md) |
 | 동작, 정책, 기술에 대한 답을 얻는다 | [조사·답변](playbooks/investigate.md) |
