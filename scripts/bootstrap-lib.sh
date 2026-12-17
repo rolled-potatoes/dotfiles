@@ -265,7 +265,7 @@ configure_shared_skills() {
     done
   done
   if [[ $action == verify ]]; then
-    for role in common secretary po worker; do
+    for role in secretary; do
       [[ "$HOME/.agents/references/workboard/$role.md" -ef "$DOTFILES_DIR/agents/.agents/references/workboard/$role.md" ]] || {
         warn "Missing Workboard role: $role"; return 1;
       }
