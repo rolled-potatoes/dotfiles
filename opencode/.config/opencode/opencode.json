@@ -1,0 +1,24 @@
+{
+  "mcp": {
+    "servers": {
+      "google_workspace": {
+        "type": "remote",
+        "url": "{env:TOKENWORK_PROXY_ORIGIN}/proxy/google",
+        "enabled": true,
+        "oauth": false,
+        "headers": {
+          "x-tokenwork-proxy-key": "{env:TOKENWORK_PROXY_TOKEN}"
+        }
+      },
+      "slack": {
+        "type": "remote",
+        "url": "{env:TOKENWORK_PROXY_ORIGIN}/proxy/slack",
+        "enabled": true,
+        "oauth": false,
+        "headers": {
+          "x-tokenwork-proxy-key": "{env:TOKENWORK_PROXY_TOKEN}"
+        }
+      }
+    }
+  }
+}

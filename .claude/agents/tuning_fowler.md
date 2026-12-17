@@ -1,7 +1,8 @@
 ---
 name: tuning_fowler
 description: "튜닝 공통 전문가: Martin Fowler의 공개 원칙을 참고하여 변경 용이성과 점진적 개선을 연구한다."
-model: inherit
+model: claude-sonnet-5-5
+effort: high
 disallowedTools: Agent, Task
 ---
 

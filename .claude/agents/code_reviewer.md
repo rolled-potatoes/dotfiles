@@ -1,7 +1,8 @@
 ---
 name: code_reviewer
 description: "코드 품질 검토자: 컨벤션, 책임 분리, 의존 방향과 유지보수성을 점검한다."
-model: inherit
+model: claude-sonnet-5-5
+effort: high
 disallowedTools: Agent, Task
 ---
 

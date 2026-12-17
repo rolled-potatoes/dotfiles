@@ -1,7 +1,8 @@
 ---
 name: tuning_kleppmann
 description: "튜닝 조건부 전문가: Martin Kleppmann의 공개 원칙을 참고하여 데이터 보장과 부분 실패의 설계를 연구한다."
-model: inherit
+model: claude-sonnet-5-5
+effort: high
 disallowedTools: Agent, Task
 ---
 

@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+SHARED_SKILLS = {"go", "workboard-dispatch", "start-development", "interview-me", "quality-tune", "cleanup-worktree"}
 
 
 class AgentInstallTest(unittest.TestCase):
@@ -41,9 +42,10 @@ class AgentInstallTest(unittest.TestCase):
             run()
             self.assertEqual(snapshot(), installed)
             for provider in [".agents", ".claude"]:
-                skill = home / provider / "skills/workboard-dispatch/SKILL.md"
-                self.assertTrue(skill.samefile(ROOT / "agents/.agents/skills/workboard-dispatch/SKILL.md"))
-            self.assertEqual({p.name for p in (home / ".agents/skills").iterdir()}, {"workboard-dispatch"})
+                self.assertEqual({p.name for p in (home / provider / "skills").iterdir()}, SHARED_SKILLS)
+                for name in SHARED_SKILLS:
+                    skill = home / provider / "skills" / name / "SKILL.md"
+                    self.assertTrue(skill.samefile(ROOT / "agents/.agents/skills" / name / "SKILL.md"))
             workflow = home / ".agents/references/workflow.md"
             self.assertTrue(workflow.samefile(ROOT / "agents/.agents/references/workflow.md"))
             workflow.unlink()

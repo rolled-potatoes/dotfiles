@@ -184,20 +184,23 @@ normalize_agent_links() {
   done < <(find "$root" -type l -print0)
 }
 remove_retired_agent_skill_links() {
-  local provider path target expected
-  expected="$(canonical_path "$DOTFILES_DIR/agents/.agents/skills/create-prompt")"
-  for provider in .agents .claude .codex; do
-    path="$HOME/$provider/skills/create-prompt"
-    [[ -L $path ]] || continue
-    target="$(linked_target_path "$path")" || {
-      warn "Cannot resolve retired skill link; leaving untouched: $path"; continue;
-    }
-    if [[ $target == "$expected" ]]; then
-      say "Remove retired skill link: $path -> $target"
-      run rm "$path"
-    else
-      warn "Retired skill name points elsewhere; leaving untouched: $path -> $target"
-    fi
+  local provider skill path target expected
+  # commit, create-pr and publish-changes moved into the go skill.
+  for skill in create-prompt commit create-pr publish-changes; do
+    expected="$(canonical_path "$DOTFILES_DIR/agents/.agents/skills/$skill")"
+    for provider in .agents .claude .codex; do
+      path="$HOME/$provider/skills/$skill"
+      [[ -L $path ]] || continue
+      target="$(linked_target_path "$path")" || {
+        warn "Cannot resolve retired skill link; leaving untouched: $path"; continue;
+      }
+      if [[ $target == "$expected" ]]; then
+        say "Remove retired skill link: $path -> $target"
+        run rm "$path"
+      else
+        warn "Retired skill name points elsewhere; leaving untouched: $path -> $target"
+      fi
+    done
   done
 }
 verify_agent_skills() {
@@ -225,7 +228,7 @@ apply_agent_configuration() {
   agent_python prepare-agent-role-links.py --home "$HOME" ${preview[@]+"${preview[@]}"}
   run mkdir -p "$HOME/.agents/references" "$HOME/.codex" "$HOME/.claude"
   remove_retired_agent_skill_links
-  configure_workboard_skill apply
+  configure_shared_skills apply
   normalize_agent_links
   if ((${AGENTS_ONLY:-0})); then
     # The focused installer only owns the instruction file and its references.
@@ -244,19 +247,25 @@ apply_agent_configuration() {
   if ((${WITH_PASEO:-0})); then run node "$DOTFILES_DIR/scripts/configure-workboard-paseo.mjs" apply; fi
 }
 
-configure_workboard_skill() {
-  local action=$1 source="$DOTFILES_DIR/agents/.agents/skills/workboard-dispatch" target role
-  for target in "$HOME/.agents/skills/workboard-dispatch" "$HOME/.claude/skills/workboard-dispatch"; do
-    if [[ "$target/SKILL.md" -ef "$source/SKILL.md" ]]; then continue; fi
-    if [[ $action == verify || -e $target || -L $target ]]; then
-      warn "Check Workboard skill: $target"
-      return 1
-    fi
-    run mkdir -p "$(dirname "$target")"
-    run ln -s "$source" "$target"
+# Skills every provider needs to follow a go playbook. Codex reads ~/.agents/skills.
+SHARED_SKILLS=(go workboard-dispatch start-development interview-me quality-tune cleanup-worktree)
+
+configure_shared_skills() {
+  local action=$1 skill source target role
+  for skill in "${SHARED_SKILLS[@]}"; do
+    source="$DOTFILES_DIR/agents/.agents/skills/$skill"
+    for target in "$HOME/.agents/skills/$skill" "$HOME/.claude/skills/$skill"; do
+      if [[ "$target/SKILL.md" -ef "$source/SKILL.md" ]]; then continue; fi
+      if [[ $action == verify || -e $target || -L $target ]]; then
+        warn "Check shared skill: $target"
+        return 1
+      fi
+      run mkdir -p "$(dirname "$target")"
+      run ln -s "$source" "$target"
+    done
   done
   if [[ $action == verify ]]; then
-    for role in common secretary po worker; do
+    for role in secretary; do
       [[ "$HOME/.agents/references/workboard/$role.md" -ef "$DOTFILES_DIR/agents/.agents/references/workboard/$role.md" ]] || {
         warn "Missing Workboard role: $role"; return 1;
       }
@@ -298,7 +307,7 @@ verify_agent_configuration() {
   done
   agent_python configure-codex-agents.py "$HOME/.codex/config.toml" "$DOTFILES_DIR/.codex/agents" check || return 1
   configure_provider_mcp check || return 1
-  configure_workboard_skill verify || return 1
+  configure_shared_skills verify || return 1
   verify_agent_skills || return 1
   if ((${WITH_PASEO:-0})); then node "$DOTFILES_DIR/scripts/configure-workboard-paseo.mjs" verify; fi
 }

@@ -1,7 +1,8 @@
 ---
 name: test_reviewer
 description: "테스트 검토자: 요구사항과 위험을 테스트가 실제로 검증하는지 점검한다."
-model: inherit
+model: claude-sonnet-5-5
+effort: high
 disallowedTools: Agent, Task
 ---
 

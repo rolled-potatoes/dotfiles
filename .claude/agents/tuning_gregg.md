@@ -1,7 +1,8 @@
 ---
 name: tuning_gregg
 description: "튜닝 조건부 전문가: Brendan Gregg의 공개 방법을 참고하여 성능 가설·병목·실측 근거를 연구한다."
-model: inherit
+model: claude-sonnet-5-5
+effort: high
 disallowedTools: Agent, Task
 ---
 
