@@ -1,0 +1,52 @@
+{
+  "frames": [
+    {
+      "name": "1. 보고할 때 도식은 언제 만드는가",
+      "nodes": [
+        { "id": "done", "text": "작업 마무리", "x": 60, "y": 80 },
+        { "id": "q", "text": "도식이\n효과적인가?", "x": 60, "y": 200, "h": 130, "shape": "diamond" },
+        { "id": "gen", "text": "도식 생성", "x": 60, "y": 380 },
+        { "id": "rep", "text": "보고", "x": 60, "y": 520 },
+        { "id": "see", "text": "Local Diagram에서\n확인", "x": 440, "y": 520 }
+      ],
+      "edges": [
+        { "from": "done", "to": "q" },
+        { "from": "q", "to": "gen", "label": "Y" },
+        { "from": "gen", "to": "rep" },
+        { "from": "q", "to": "rep", "fromSide": "left", "toSide": "left", "via": [[40, 265], [40, 555]], "label": "N" },
+        { "from": "rep", "to": "see", "fromSide": "right", "toSide": "left" }
+      ],
+      "groups": [
+        { "title": "에이전트", "color": "blue", "members": ["done", "q", "gen", "rep"] },
+        { "title": "사용자", "color": "yellow", "members": ["see"] }
+      ],
+      "notes": ["짧은 답이나 항목 둘 이하의 결과는 그리지 않는다"]
+    },
+    {
+      "name": "2. 도식 스킬은 무엇과 연결되는가",
+      "nodes": [
+        { "id": "go", "text": "go 마무리 규칙", "x": 40, "y": 100 },
+        { "id": "pb", "text": "playbook 보고", "x": 40, "y": 230 },
+        { "id": "skill", "text": "도식 스킬", "x": 380, "y": 165 },
+        { "id": "script", "text": "변환 스크립트", "x": 720, "y": 100 },
+        { "id": "app", "text": "Local Diagram", "x": 720, "y": 400 },
+        { "id": "file", "text": ".excalidraw 파일", "x": 380, "y": 400 },
+        { "id": "plan", "text": "공유용 PNG", "x": 380, "y": 560, "dashed": true }
+      ],
+      "edges": [
+        { "from": "go", "to": "skill", "fromSide": "right", "toSide": "left", "label": "적용" },
+        { "from": "pb", "to": "skill", "fromSide": "right", "toSide": "left" },
+        { "from": "skill", "to": "script", "fromSide": "right", "toSide": "left", "label": "명세" },
+        { "from": "script", "to": "file", "fromSide": "bottom", "toSide": "top", "via": [[830, 300], [490, 300]] },
+        { "from": "file", "to": "app", "fromSide": "right", "toSide": "left", "label": "열기" },
+        { "from": "file", "to": "plan", "dashed": true }
+      ],
+      "groups": [
+        { "title": "지침", "color": "blue", "members": ["go", "pb"] },
+        { "title": "도구", "color": "green", "members": ["script", "app"] },
+        { "title": "산출물", "color": "yellow", "members": ["file"] }
+      ],
+      "notes": ["점선은 아직 만들지 않은 것이다"]
+    }
+  ]
+}

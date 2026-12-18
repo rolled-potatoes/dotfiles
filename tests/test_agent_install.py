@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SHARED_SKILLS = {"go", "workboard-dispatch", "start-development", "interview-me", "quality-tune", "cleanup-worktree"}
+SHARED_SKILLS = {"go", "workboard-dispatch", "start-development", "interview-me", "quality-tune", "cleanup-worktree", "report-diagram"}
 
 
 class AgentInstallTest(unittest.TestCase):
