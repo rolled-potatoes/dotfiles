@@ -248,7 +248,7 @@ apply_agent_configuration() {
 }
 
 # Skills every provider needs to follow a go playbook. Codex reads ~/.agents/skills.
-SHARED_SKILLS=(go workboard-dispatch start-development interview-me quality-tune cleanup-worktree report-diagram)
+SHARED_SKILLS=(go workboard-dispatch workboard-register start-development interview-me quality-tune cleanup-worktree report-diagram)
 
 configure_shared_skills() {
   local action=$1 skill source target role

@@ -50,7 +50,7 @@ cd ~/dotfiles
 
 ## 워크보드와 Paseo 비서 설치
 
-Codex와 Claude의 비서 지침과 `go`, `workboard-dispatch` 등의 Skill은 `./install.sh --agents-only`로 연결한다. 로컬 Paseo에서 비서 Bot까지 사용할 때는 다음 명령을 실행한다.
+Codex와 Claude의 비서 지침과 `go`, `workboard-dispatch`, `workboard-register` 등의 Skill은 `./install.sh --agents-only`로 연결한다. 로컬 Paseo에서 비서 Bot까지 사용할 때는 다음 명령을 실행한다.
 
 ```bash
 ./install.sh --agents-only --with-paseo --dry-run
