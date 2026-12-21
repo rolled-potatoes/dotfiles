@@ -56,6 +56,15 @@ test("rejects diagrams that break the brevity and layout rules", () => {
     [frame([node("a", 0, 0), node("b", 0, 150)], { groups: [{ title: "그룹", color: "blue", members: ["a"] }, { title: "둘", color: "green", members: ["b"] }] }), /영역.*겹칩니다/],
     [frame([node("a", 0, 0)], { notes: ["1", "2", "3", "4"] }), /메모 4줄/],
     [frame([node("a", 0, 0), node("b", 0, 200)], { edges: [{ from: "a", to: "b", label: "이 라벨은 열여섯 글자를 훌쩍 넘는다" }] }), /라벨/],
+    // 옆 상자를 아래→위로 이으면 선이 자기 상자를 지나간다.
+    [frame([node("a", 0, 0), node("b", 360, 0)], { edges: [{ from: "a", to: "b", fromSide: "bottom", toSide: "top" }] }), /바깥쪽으로 나가지/],
+    [frame([node("a", 0, 0), node("b", 360, 0)], { edges: [{ from: "a", to: "b", fromSide: "right", toSide: "right" }] }), /바깥에서 들어가지/],
+    // 서로 다른 출발·도착을 가진 두 연결이 교차한다.
+    [frame([node("a", 0, 0), node("b", 360, 300), node("c", 0, 300), node("d", 360, 0)],
+      { edges: [{ from: "a", to: "b" }, { from: "c", to: "d" }] }), /가로지릅니다/],
+    // 라벨이 다른 연결 위에 놓인다.
+    [frame([node("a", 0, 0), node("b", 600, 0), node("c", 190, 200), node("d", 190, -200)],
+      { edges: [{ from: "a", to: "b", label: "통과" }, { from: "c", to: "d", fromSide: "top", toSide: "bottom" }] }), /라벨|가로지릅니다/],
   ];
   for (const [spec, message] of cases) assert.throws(() => build(spec), message);
 });
@@ -70,4 +79,18 @@ test("does not overwrite a file the user edited after the last build", () => {
   const run = spawnSync(process.execPath, [script, spec, out], { encoding: "utf8" });
   assert.equal(run.status, 3);
   assert.match(run.stderr, /덮어쓰지 않습니다/);
+});
+
+test("routes unaligned edges with horizontal and vertical segments from the facing sides", () => {
+  const spec = frame([node("a", 0, 160), node("b", 360, 0), node("c", 360, 160), node("d", 360, 320, { dashed: true })],
+    { edges: [{ from: "a", to: "b" }, { from: "a", to: "c" }, { from: "a", to: "d", dashed: true }] });
+  const arrows = build(spec).elements.filter(e => e.type === "arrow");
+  assert.equal(arrows.length, 3);
+  for (const e of arrows) {
+    for (let k = 1; k < e.points.length; k++) {
+      const [[x1, y1], [x2, y2]] = [e.points[k - 1], e.points[k]];
+      assert.ok(Math.abs(x1 - x2) <= 1 || Math.abs(y1 - y2) <= 1, `${e.id} segment ${k} is straight`);
+    }
+    assert.ok(e.points.at(-1)[0] > 0, `${e.id} leaves to the right`);
+  }
 });

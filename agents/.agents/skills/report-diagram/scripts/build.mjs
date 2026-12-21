@@ -49,6 +49,36 @@ const crosses = ([x1, y1], [x2, y2], r, m = 2) => {
   return t0 < t1;
 };
 
+// 두 상자의 중심 위치로 연결할 면을 고른다. 가로 차이가 크면 좌우, 아니면 위아래다.
+const sides = (a, b) => {
+  const dx = b.x + b.w / 2 - (a.x + a.w / 2), dy = b.y + b.h / 2 - (a.y + a.h / 2);
+  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? ['right', 'left'] : ['left', 'right'];
+  return dy > 0 ? ['bottom', 'top'] : ['top', 'bottom'];
+};
+const flatSide = (side) => side === 'left' || side === 'right';
+// via가 없으면 면 방향에 맞춰 ㄱ자나 ㄹ자로 꺾어 잇는다.
+const route = (s, sSide, t, tSide) => {
+  if (Math.abs(s[0] - t[0]) <= 1 || Math.abs(s[1] - t[1]) <= 1) return [s, t];
+  const sf = flatSide(sSide), tf = flatSide(tSide);
+  if (sf && tf) { const mx = (s[0] + t[0]) / 2; return [s, [mx, s[1]], [mx, t[1]], t]; }
+  if (!sf && !tf) { const my = (s[1] + t[1]) / 2; return [s, [s[0], my], [t[0], my], t]; }
+  return sf ? [s, [t[0], s[1]], t] : [s, [s[0], t[1]], t];
+};
+const OUT = { right: [1, 0], left: [-1, 0], bottom: [0, 1], top: [0, -1] };
+// 구간이 면의 바깥 방향(sign 1) 또는 안쪽 방향(sign -1)으로 곧게 움직이는지 확인한다.
+const heads = (p, q, side, sign) => {
+  const [ox, oy] = OUT[side], dx = q[0] - p[0], dy = q[1] - p[1];
+  return sign * (dx * ox + dy * oy) > 0 && Math.abs(dx * oy - dy * ox) <= 1;
+};
+const len = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+const same = (p, q) => len(p, q) <= 1;
+// 수평·수직 구간 둘이 닿거나 겹치는지 확인한다.
+const meets = (p1, p2, q1, q2) => {
+  const r = (a, b) => [Math.min(a[0], b[0]) - 1, Math.max(a[0], b[0]) + 1, Math.min(a[1], b[1]) - 1, Math.max(a[1], b[1]) + 1];
+  const [ax0, ax1, ay0, ay1] = r(p1, p2), [bx0, bx1, by0, by1] = r(q1, q2);
+  return ax0 <= bx1 && bx0 <= ax1 && ay0 <= by1 && by0 <= ay1;
+};
+
 function frameScene(f, n) {
   const where = `프레임 ${n + 1}(${f.name || '이름 없음'})`;
   const fail = (m) => { throw new Error(`${where}: ${m}`); };
@@ -115,38 +145,69 @@ function frameScene(f, n) {
     els.push(s, t);
     shapes[b.id] = s;
   }
-  edges.forEach((e, i) => {
+  // 연결을 수평·수직 선으로만 잇고, 상자·다른 연결·라벨과 엉키지 않는지 확인한다.
+  const routes = edges.map((e, i) => {
     const a = box[e.from], b = box[e.to];
     if (!a || !b) fail(`연결 ${i + 1}: 없는 노드 ${a ? e.to : e.from}`);
     if (e.label && [...e.label].length > LIMITS.label) fail(`연결 ${e.from}→${e.to}: 라벨은 ${LIMITS.label}자 이하로 씁니다`);
-    const start = anchor(a, e.fromSide || 'bottom', e.fromOff), end = anchor(b, e.toSide || 'top', e.toOff);
-    const path = [start, ...(e.via || []), end];
-    if (e.via) for (let k = 0; k < path.length - 1; k++) {
+    const auto = sides(a, b);
+    const fromSide = e.fromSide || auto[0], toSide = e.toSide || auto[1];
+    const start = anchor(a, fromSide, e.fromOff), end = anchor(b, toSide, e.toOff);
+    const path = e.via ? [start, ...e.via, end] : route(start, fromSide, end, toSide);
+    const name = `연결 ${e.from}→${e.to}`;
+    for (let k = 0; k < path.length - 1; k++) {
       const [[x1, y1], [x2, y2]] = [path[k], path[k + 1]];
       if (Math.abs(x1 - x2) > 1 && Math.abs(y1 - y2) > 1) {
-        fail(`연결 ${e.from}→${e.to}의 ${k + 1}번째 구간이 비스듬합니다. 꺾는 화살표는 수평·수직으로만 잇습니다(${x1},${y1} → ${x2},${y2})`);
+        fail(`${name}의 ${k + 1}번째 구간이 비스듬합니다. 연결은 수평·수직으로만 잇습니다(${x1},${y1} → ${x2},${y2}). 상자 줄을 맞추거나 via를 고치세요`);
       }
     }
+    if (!heads(path[0], path[1], fromSide, 1)) fail(`${name}: ${fromSide} 면에서 바깥쪽으로 나가지 않습니다. fromSide나 via를 고치세요`);
+    if (!heads(path.at(-2), path.at(-1), toSide, -1)) fail(`${name}: ${toSide} 면으로 바깥에서 들어가지 않습니다. toSide나 via를 고치세요`);
     for (let k = 0; k < path.length - 1; k++) for (const r of list) {
-      if (r.id !== a.id && r.id !== b.id && crosses(path[k], path[k + 1], r)) fail(`연결 ${e.from}→${e.to}이 ${r.id}를 지나갑니다. via로 돌아가게 하세요`);
+      if (crosses(path[k], path[k + 1], r)) fail(`${name}이 ${r.id} 상자를 지나갑니다. 연결 방향(fromSide·toSide)이나 배치를 바꾸거나 via로 돌아가게 하세요`);
     }
+    return { e, a, b, path, name };
+  });
+  routes.forEach((p, i) => routes.slice(i + 1).forEach((q) => {
+    const fork = same(p.path[0], q.path[0]), join = same(p.path.at(-1), q.path.at(-1));
+    if (fork || join) return;
+    for (let k = 0; k < p.path.length - 1; k++) for (let m = 0; m < q.path.length - 1; m++) {
+      if (meets(p.path[k], p.path[k + 1], q.path[m], q.path[m + 1])) {
+        fail(`${p.name}과 ${q.name}이 겹치거나 가로지릅니다. 상자 배치를 바꾸거나 fromOff·toOff·via로 떼어 놓으세요`);
+      }
+    }
+  }));
+  const labels = [];
+  routes.forEach(({ e, a, b, path, name }, i) => {
     const id = `edge${i}`;
     const xs = path.map((p) => p[0]), ys = path.map((p) => p[1]);
+    const [start] = path;
     const arrow = base({ id, type: 'arrow', x: start[0], y: start[1],
       width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys),
       points: path.map(([x, y]) => [x - start[0], y - start[1]]), strokeStyle: e.dashed ? 'dashed' : 'solid',
-      roundness: { type: 2 }, lastCommittedPoint: null, startArrowhead: null, endArrowhead: 'arrow', elbowed: false,
+      roundness: path.length > 2 ? null : { type: 2 }, lastCommittedPoint: null, startArrowhead: null, endArrowhead: 'arrow', elbowed: false,
       startBinding: { elementId: a.id, focus: 0, gap: 6 }, endBinding: { elementId: b.id, focus: 0, gap: 6 } });
     shapes[a.id].boundElements.push({ type: 'arrow', id });
     shapes[b.id].boundElements.push({ type: 'arrow', id });
     els.push(arrow);
-    if (e.label) {
-      const k = Math.floor(path.length / 2);
-      const t = text(`${id}.t`, e.label, 0, 0, { container: id, align: 'center', valign: 'middle' });
-      t.x = (path[k - 1][0] + path[k][0]) / 2 - t.width / 2; t.y = (path[k - 1][1] + path[k][1]) / 2 - t.height / 2;
-      arrow.boundElements.push({ type: 'text', id: t.id });
-      els.push(t);
+    if (!e.label) return;
+    // 가장 긴 구간의 가운데에 라벨을 둔다.
+    let k = 1;
+    for (let j = 1; j < path.length; j++) if (len(path[j - 1], path[j]) > len(path[k - 1], path[k])) k = j;
+    const t = text(`${id}.t`, e.label, 0, 0, { container: id, align: 'center', valign: 'middle' });
+    const [p0, p1] = [path[k - 1], path[k]];
+    const flat = Math.abs(p0[1] - p1[1]) <= 1;
+    if (len(p0, p1) < (flat ? t.width : t.height) + 20) fail(`${name}: 라벨 "${e.label}"을 놓을 구간이 짧습니다. 상자 간격을 넓히거나 라벨을 줄이세요`);
+    t.x = (p0[0] + p1[0]) / 2 - t.width / 2; t.y = (p0[1] + p1[1]) / 2 - t.height / 2;
+    const r = { x: t.x - 6, y: t.y - 4, w: t.width + 12, h: t.height + 8 };
+    for (const n of list) if (overlap(r, n)) fail(`${name}: 라벨 "${e.label}"이 ${n.id} 상자와 겹칩니다. 상자 간격을 넓히세요`);
+    for (const o of routes) if (o.e !== e) for (let j = 0; j < o.path.length - 1; j++) {
+      if (crosses(o.path[j], o.path[j + 1], r, 0)) fail(`${name}: 라벨 "${e.label}"이 ${o.name}과 겹칩니다. 배치를 바꾸세요`);
     }
+    for (const o of labels) if (overlap(r, o.r)) fail(`${name}: 라벨 "${e.label}"이 라벨 "${o.label}"과 겹칩니다`);
+    labels.push({ r, label: e.label });
+    arrow.boundElements.push({ type: 'text', id: t.id });
+    els.push(t);
   });
   const left = Math.min(...els.map((e) => e.x));
   let bottom = Math.max(...els.map((e) => (e.points ? e.y + Math.max(...e.points.map((p) => p[1])) : e.y + e.height))) + 40;
