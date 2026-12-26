@@ -22,7 +22,7 @@ description: 워크보드 비서가 업무를 메인 세션에 맡기거나 멈�
    env -u PASEO_AGENT_ID -u PASEO_AGENT_CWD -u PASEO_WORKSPACE_ID \
      paseo run --no-wait --json --new-workspace local --cwd "<선택한 work_paths 경로>" \
      --title "<카드 제목>" --label "workboard.card=<카드 ID>" \
-     --provider "<공급자/모델>" --thinking "<effort>" --mode "<claude는 bypassPermissions, codex는 auto-review>" "<지시>"
+     --provider "<공급자/모델>" --thinking "<effort>" --mode "<claude는 bypassPermissions, codex는 auto-review, antigravity는 full-access>" "<지시>"
    ```
 
    지시에는 아래 내용만 담는다.

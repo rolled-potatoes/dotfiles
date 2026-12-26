@@ -21,7 +21,7 @@ class AgentRolesTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name).resolve()
-        for provider in (".claude", ".codex"):
+        for provider in (".claude", ".codex", ".gemini"):
             (self.home / provider).mkdir()
 
     def command(self, *args, success=True):
@@ -62,6 +62,7 @@ class AgentRolesTest(unittest.TestCase):
         for _ in range(2):
             self.prepare()
             self.stow(".claude")
+            self.stow(".gemini")
             self.command(sys.executable, SCRIPTS / "configure-codex-agents.py",
                          config, ROOT / ".codex/agents", "0")
         self.assertFalse(claude.is_symlink())
@@ -72,7 +73,9 @@ class AgentRolesTest(unittest.TestCase):
         self.assertEqual(registered["personal"]["description"], "personal")
         self.assertEqual((codex / "personal.toml").read_text(), "# personal\n")
         self.assertEqual(len(list(config.parent.glob("config.toml.dotfiles-backup-*"))), 1)
+        gemini = self.home / ".gemini/config/plugins/dotfiles-agents/agents"
         self.assertEqual({p.stem for p in claude.glob("*.md")}, ROLES)
+        self.assertEqual({p.stem for p in gemini.glob("*.md")}, ROLES)
         for name in ROLES:
             with self.subTest(name=name):
                 self.assertFalse((codex / f"{name}.toml").is_symlink())
@@ -99,6 +102,22 @@ class AgentRolesTest(unittest.TestCase):
                 if name == "tuning_coordinator":
                     self.assertIn("subagent_type", body)
                     self.assertIn("agent_type", role["developer_instructions"])
+                gemini_markdown = gemini / f"{name}.md"
+                self.assertTrue(gemini_markdown.is_symlink())
+                _, g_fields, g_body = gemini_markdown.read_text().split("---\n", 2)
+                g_meta = dict(line.split(": ", 1) for line in g_fields.splitlines())
+                self.assertEqual(g_meta["name"], name)
+                self.assertEqual(json.loads(g_meta["description"]), role["description"])
+                self.assertEqual((g_meta["subagent"], g_meta["mainAgent"]), ("true", "false"))
+                if name in {"tuning_coordinator", "tuning_implementer"}:
+                    self.assertIn("edit_file", g_meta["tools"])
+                    self.assertIn("write_file", g_meta["tools"])
+                else:
+                    self.assertNotIn("edit_file", g_meta["tools"])
+                    self.assertNotIn("write_file", g_meta["tools"])
+                self.assertIn(source, g_body)
+                if name == "tuning_coordinator":
+                    self.assertIn("TypeName", g_body)
 
     def test_unrelated_links_and_personal_files_are_preserved(self):
         codex = self.home / ".codex/agents"

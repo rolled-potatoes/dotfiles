@@ -19,13 +19,17 @@ def outputs():
     mapping = tomllib.loads((SOURCE / "providers.toml").read_text(encoding="utf-8"))
     if set(mapping["roles"]) != {p.stem for p in SOURCE.glob("*.md")}:
         raise ValueError("role instructions and provider mapping disagree")
+    gemini_cfg = mapping["gemini"]
+    gemini_write_roles = set(gemini_cfg["write_roles"])
     for name, role in mapping["roles"].items():
         body = (SOURCE / f"{name}.md").read_text(encoding="utf-8")
         codex_body = body
         claude_body = body
+        gemini_body = body
         if name == "tuning_coordinator":
             codex_body += "\n" + mapping["delegation"]["codex"]["coordinator"] + "\n"
             claude_body += "\n" + mapping["delegation"]["claude"]["coordinator"] + "\n"
+            gemini_body += "\n" + mapping["delegation"]["gemini"]["coordinator"] + "\n"
         description = quote(role["description"])
         # Keep the original multiline layout and installed source paths.
         codex = (
@@ -42,6 +46,13 @@ def outputs():
             f"model: {mapping['claude']['model']}\neffort: {mapping['claude']['effort']}\ndisallowedTools: Agent, Task\n---\n\n{claude_body}"
         )
         yield ROOT / ".claude/agents" / f"{name}.md", claude
+        gemini_tools = gemini_cfg["write_tools"] if name in gemini_write_roles else gemini_cfg["read_only_tools"]
+        gemini_tools_str = ", ".join(gemini_tools)
+        gemini = (
+            f"---\nname: {name}\ndescription: {description}\n"
+            f"subagent: true\nmainAgent: false\ntools: [{gemini_tools_str}]\n---\n\n{gemini_body}"
+        )
+        yield ROOT / ".gemini/config/plugins/dotfiles-agents/agents" / f"{name}.md", gemini
 
 
 def main():
@@ -49,7 +60,11 @@ def main():
     parser.add_argument("--check", action="store_true", help="fail if a provider file is stale")
     args = parser.parse_args()
     files = dict(outputs())
-    for directory, pattern in [(ROOT / ".codex/agents", "*.toml"), (ROOT / ".claude/agents", "*.md")]:
+    for directory, pattern in [
+        (ROOT / ".codex/agents", "*.toml"),
+        (ROOT / ".claude/agents", "*.md"),
+        (ROOT / ".gemini/config/plugins/dotfiles-agents/agents", "*.md"),
+    ]:
         extra = set(directory.glob(pattern)) - files.keys()
         if extra:
             sys.exit("Unmapped provider files: " + ", ".join(map(str, sorted(extra))))

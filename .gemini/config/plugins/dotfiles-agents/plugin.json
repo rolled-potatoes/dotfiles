@@ -1,0 +1,6 @@
+{
+  "name": "dotfiles-agents",
+  "displayName": "Dotfiles Agents",
+  "version": "1.0.0",
+  "description": "Shared agent rules, role subagents, and worktree guidance hooks managed by dotfiles."
+}
