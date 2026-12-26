@@ -150,6 +150,47 @@ class PaseoMcpTests(unittest.TestCase):
         self.assertTrue(self.config.is_symlink())
         self.assertEqual(target.read_bytes(), b"# fixture")
 
+    def gemini(self, mode, code):
+        self.config = self.home / ".gemini" / "config" / "mcp_config.json"
+        return self.invoke(mode, code, "--provider", "gemini")
+
+    def test_gemini_workboard_only_and_empty_file(self):
+        self.config = self.home / ".gemini" / "config" / "mcp_config.json"
+        self.config.parent.mkdir(parents=True)
+        self.config.write_bytes(b"")
+        self.config.chmod(0o640)
+        self.gemini("plan", 0)
+        self.gemini("check", 1)
+        self.assertEqual(self.config.read_bytes(), b"")
+        self.gemini("apply", 0)
+        expected = {
+            "mcpServers": {
+                "workboard": {
+                    "command": str(self.home / ".local" / "bin" / "workboard"),
+                    "args": ["mcp"],
+                }
+            }
+        }
+        self.assertEqual(json.loads(self.config.read_text()), expected)
+        self.assertEqual(self.config.stat().st_mode & 0o777, 0o640)
+        self.gemini("check", 0)
+        stat = self.config.stat()
+        self.gemini("apply", 0)
+        self.assertEqual(self.config.stat().st_mtime_ns, stat.st_mtime_ns)
+
+    def test_gemini_preserves_existing_servers_and_skips_remote_defaults(self):
+        self.config = self.home / ".gemini" / "config" / "mcp_config.json"
+        self.config.parent.mkdir(parents=True)
+        existing = {"mcpServers": {"custom": {"command": "echo", "args": ["ok"]}}}
+        self.config.write_text(json.dumps(existing))
+        output = self.gemini("apply", 0)
+        self.assertNotIn("notion", output)
+        self.assertNotIn("atlassian", output)
+        self.assertNotIn("node_repl", output)
+        data = json.loads(self.config.read_text())
+        self.assertEqual(set(data["mcpServers"]), {"custom", "workboard"})
+        self.assertEqual(data["mcpServers"]["custom"], existing["mcpServers"]["custom"])
+
 
 if __name__ == "__main__":
     unittest.main()

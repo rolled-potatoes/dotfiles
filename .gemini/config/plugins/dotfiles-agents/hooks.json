@@ -1,0 +1,23 @@
+{
+  "worktree-repo-guidance": {
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$HOME/.agents/scripts/worktree-repo-guidance.sh\" --gemini-post-tool",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "bash \"$HOME/.agents/scripts/worktree-repo-guidance.sh\" --gemini-pre-invocation",
+        "timeout": 10
+      }
+    ]
+  }
+}

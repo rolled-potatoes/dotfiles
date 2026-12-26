@@ -1,7 +1,12 @@
-# Role IDs are the delegation names for both providers.
+# Role IDs are the delegation names for all providers.
 [claude]
 model = "claude-sonnet-5-5"
 effort = "high"
+
+[gemini]
+read_only_tools = ["read_file", "run_command", "manage_task", "search_web"]
+write_tools = ["read_file", "edit_file", "write_file", "run_command", "manage_task", "search_web"]
+write_roles = ["tuning_coordinator", "tuning_implementer"]
 
 [roles.code_reviewer]
 description = "코드 품질 검토자: 컨벤션, 책임 분리, 의존 방향과 유지보수성을 점검한다."
@@ -63,3 +68,6 @@ coordinator = "spawn_agent의 agent_type에 공통 역할 ID를 지정한다. �
 
 [delegation.claude]
 coordinator = "Claude Code에서 조정자는 하위 에이전트를 중첩 호출할 수 없다. 필요한 전문가·전담 구현자의 역할 ID, 전달할 지침과 질문을 메인에게 반환한다. 메인은 Agent 도구의 subagent_type에 해당 역할 ID를 지정해 호출하고 결과를 조정자에게 전달한다."
+
+[delegation.gemini]
+coordinator = "Antigravity(Gemini)에서 조정자는 하위 에이전트를 중첩 호출하지 않는다. 필요한 전문가·전담 구현자의 역할 ID, 전달할 지침과 질문을 메인에게 반환한다. 메인은 invoke_subagent의 TypeName에 해당 역할 ID를 지정해 호출하고 결과를 조정자에게 전달한다."

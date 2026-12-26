@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -48,6 +49,20 @@ class AgentInstallTest(unittest.TestCase):
                     self.assertTrue(skill.samefile(ROOT / "agents/.agents/skills" / name / "SKILL.md"))
             workflow = home / ".agents/references/workflow.md"
             self.assertTrue(workflow.samefile(ROOT / "agents/.agents/references/workflow.md"))
+            self.assertTrue((home / ".agents/scripts/worktree-repo-guidance.sh").samefile(
+                ROOT / "agents/.agents/scripts/worktree-repo-guidance.sh"
+            ))
+            gemini_plugin = home / ".gemini/config/plugins/dotfiles-agents"
+            self.assertTrue((home / ".gemini/config/skills.json").samefile(ROOT / ".gemini/config/skills.json"))
+            self.assertTrue((gemini_plugin / "plugin.json").samefile(
+                ROOT / ".gemini/config/plugins/dotfiles-agents/plugin.json"
+            ))
+            self.assertTrue((gemini_plugin / "hooks.json").samefile(
+                ROOT / ".gemini/config/plugins/dotfiles-agents/hooks.json"
+            ))
+            self.assertTrue((gemini_plugin / "rules/AGENTS.md").samefile(ROOT / "agents/.agents/AGENTS.md"))
+            gemini_mcp = json.loads((home / ".gemini/config/mcp_config.json").read_text())
+            self.assertEqual(set(gemini_mcp["mcpServers"]), {"workboard"})
             workflow.unlink()
             result = self.install(home, "--verify-only", check=False)
             self.assertNotEqual(result.returncode, 0)
@@ -111,6 +126,72 @@ class AgentInstallTest(unittest.TestCase):
             self.assertTrue(entrypoint.is_symlink())
             entrypoint.unlink()
             self.install(home, "--verify-only")
+
+    def test_worktree_guidance_hook_modes(self):
+        script = ROOT / "agents/.agents/scripts/worktree-repo-guidance.sh"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            worktree = root / "wt"
+            (worktree / ".agents/rules").mkdir(parents=True)
+            (worktree / ".agents/skills/demo").mkdir(parents=True)
+            (worktree / "GEMINI.md").write_text("# Repo Gemini rules\n")
+            (worktree / ".agents/rules/style.md").write_text("# Style\n")
+            (worktree / ".agents/skills/demo/SKILL.md").write_text(
+                "---\nname: demo\ndescription: Demo skill\n---\n"
+            )
+            artifact_dir = root / "artifacts"
+            artifact_dir.mkdir()
+
+            # Non-worktree command emits {} in Gemini PostToolUse mode.
+            noop = subprocess.run(
+                ["bash", str(script), "--gemini-post-tool"],
+                input=json.dumps({
+                    "conversationId": "conv-1",
+                    "artifactDirectoryPath": str(artifact_dir),
+                    "cwd": str(root),
+                    "toolCall": {"args": {"CommandLine": "git status"}},
+                }),
+                capture_output=True, text=True, check=True,
+            )
+            self.assertEqual(json.loads(noop.stdout), {})
+
+            # Worktree add captures guidance for the next PreInvocation step.
+            post = subprocess.run(
+                ["bash", str(script), "--gemini-post-tool"],
+                input=json.dumps({
+                    "conversationId": "conv-1",
+                    "artifactDirectoryPath": str(artifact_dir),
+                    "cwd": str(root),
+                    "toolCall": {"args": {"CommandLine": f"git worktree add {worktree}"}},
+                }),
+                capture_output=True, text=True, check=True,
+            )
+            self.assertEqual(json.loads(post.stdout), {})
+
+            pre = subprocess.run(
+                ["bash", str(script), "--gemini-pre-invocation"],
+                input=json.dumps({
+                    "conversationId": "conv-1",
+                    "artifactDirectoryPath": str(artifact_dir),
+                }),
+                capture_output=True, text=True, check=True,
+            )
+            injected = json.loads(pre.stdout)
+            message = injected["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertIn(str(worktree / "GEMINI.md"), message)
+            self.assertIn(str(worktree / ".agents/rules/style.md"), message)
+            self.assertIn("demo: Demo skill", message)
+
+            # Pending file is consumed once.
+            pre_again = subprocess.run(
+                ["bash", str(script), "--gemini-pre-invocation"],
+                input=json.dumps({
+                    "conversationId": "conv-1",
+                    "artifactDirectoryPath": str(artifact_dir),
+                }),
+                capture_output=True, text=True, check=True,
+            )
+            self.assertEqual(json.loads(pre_again.stdout), {})
 
 
 if __name__ == "__main__":

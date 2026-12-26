@@ -226,20 +226,22 @@ apply_agent_configuration() {
     agent_python render-agent-roles.py
   fi
   agent_python prepare-agent-role-links.py --home "$HOME" ${preview[@]+"${preview[@]}"}
-  run mkdir -p "$HOME/.agents/references" "$HOME/.codex" "$HOME/.claude"
+  run mkdir -p "$HOME/.agents/references" "$HOME/.agents/scripts" "$HOME/.codex" "$HOME/.claude" "$HOME/.gemini/config"
   remove_retired_agent_skill_links
   configure_shared_skills apply
   normalize_agent_links
   if ((${AGENTS_ONLY:-0})); then
-    # The focused installer only owns the instruction file and its references.
-    local -a STOW_IGNORE_ARGS=("${STOW_IGNORE_ARGS[@]}" '--ignore=(^|/)(skills|scripts)($|/)')
-    stow_package agents "$HOME"
+    # The focused installer skips skills (handled by configure_shared_skills) but installs scripts for hooks.
+    (
+      STOW_IGNORE_ARGS+=('--ignore=(^|/)skills($|/)')
+      stow_package agents "$HOME"
+    )
   else
-    run mkdir -p "$HOME/.agents/scripts"
     stow_package agents "$HOME"
   fi
   stow_package .codex "$HOME/.codex" no-folding
   stow_package .claude "$HOME/.claude" no-folding
+  stow_package .gemini "$HOME/.gemini" no-folding
   agent_python install-claude-instructions.py --home "$HOME" ${preview[@]+"${preview[@]}"}
   agent_python configure-codex-agents.py "$HOME/.codex/config.toml" "$DOTFILES_DIR/.codex/agents" "$DRY_RUN"
   configure_provider_mcp "$mcp_mode"
@@ -285,11 +287,14 @@ agent_python() {
 
 configure_provider_mcp() {
   agent_python configure-paseo-mcp.py "$1" --provider codex --config "$HOME/.codex/config.toml" || return 1
-  agent_python configure-paseo-mcp.py "$1" --provider claude --config "$HOME/.claude.json"
+  agent_python configure-paseo-mcp.py "$1" --provider claude --config "$HOME/.claude.json" || return 1
+  agent_python configure-paseo-mcp.py "$1" --provider gemini --config "$HOME/.gemini/config/mcp_config.json"
 }
 
 verify_agent_configuration() {
   local shared="$DOTFILES_DIR/agents/.agents/AGENTS.md" role provider
+  local gemini_plugin="$DOTFILES_DIR/.gemini/config/plugins/dotfiles-agents"
+  local gemini_target="$HOME/.gemini/config/plugins/dotfiles-agents"
   agent_python render-agent-roles.py --check || return 1
   for provider in .agents .codex; do
     [[ "$HOME/$provider/AGENTS.md" -ef "$shared" ]] || { warn "Check $HOME/$provider/AGENTS.md"; return 1; }
@@ -304,6 +309,22 @@ verify_agent_configuration() {
   done
   for role in "$DOTFILES_DIR"/.claude/agents/*.md; do
     [[ "$HOME/${role#"$DOTFILES_DIR/"}" -ef "$role" ]] || { warn "Missing provider link for $role"; return 1; }
+  done
+  [[ "$HOME/.gemini/config/skills.json" -ef "$DOTFILES_DIR/.gemini/config/skills.json" ]] || {
+    warn "Missing Gemini skills config: $HOME/.gemini/config/skills.json"; return 1;
+  }
+  for role in plugin.json hooks.json; do
+    [[ "$gemini_target/$role" -ef "$gemini_plugin/$role" ]] || {
+      warn "Missing Gemini plugin file: $gemini_target/$role"; return 1;
+    }
+  done
+  [[ "$gemini_target/rules/AGENTS.md" -ef "$shared" ]] || {
+    warn "Check $gemini_target/rules/AGENTS.md"; return 1;
+  }
+  for role in "$gemini_plugin"/agents/*.md; do
+    [[ "$gemini_target/agents/${role##*/}" -ef "$role" ]] || {
+      warn "Missing Gemini provider link for $role"; return 1;
+    }
   done
   agent_python configure-codex-agents.py "$HOME/.codex/config.toml" "$DOTFILES_DIR/.codex/agents" check || return 1
   configure_provider_mcp check || return 1
