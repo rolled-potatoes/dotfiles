@@ -52,6 +52,9 @@ class AgentInstallTest(unittest.TestCase):
             self.assertTrue((home / ".agents/scripts/worktree-repo-guidance.sh").samefile(
                 ROOT / "agents/.agents/scripts/worktree-repo-guidance.sh"
             ))
+            self.assertTrue((home / ".agents/scripts/compact-playbook-reminder.sh").samefile(
+                ROOT / "agents/.agents/scripts/compact-playbook-reminder.sh"
+            ))
             gemini_plugin = home / ".gemini/config/plugins/dotfiles-agents"
             self.assertTrue((home / ".gemini/config/skills.json").samefile(ROOT / ".gemini/config/skills.json"))
             self.assertTrue((gemini_plugin / "plugin.json").samefile(
@@ -192,6 +195,48 @@ class AgentInstallTest(unittest.TestCase):
                 capture_output=True, text=True, check=True,
             )
             self.assertEqual(json.loads(pre_again.stdout), {})
+
+    def test_compact_reminder_only_for_sessions_that_used_go(self):
+        script = ROOT / "agents/.agents/scripts/compact-playbook-reminder.sh"
+
+        def tool_use(**tool_input):
+            return {"type": "assistant", "message": {"content": [{"type": "tool_use", "input": tool_input}]}}
+
+        go = "/home/me/.agents/skills/go"
+        mention = {"type": "user", "message": {"content": f"{go}/playbooks/fix-bug.md"}}
+        with tempfile.TemporaryDirectory() as directory:
+            transcript = Path(directory) / "session.jsonl"
+
+            def run(*entries, source="compact"):
+                transcript.write_text("".join(
+                    json.dumps(entry, separators=(",", ":")) + "\n" for entry in entries
+                ))
+                output = subprocess.run(
+                    ["bash", str(script)], capture_output=True, text=True, check=True,
+                    input=json.dumps({"source": source, "transcript_path": str(transcript)}),
+                ).stdout
+                return json.loads(output)["hookSpecificOutput"]["additionalContext"] if output else ""
+
+            read_two = (
+                tool_use(file_path=f"{go}/SKILL.md"),
+                tool_use(command=f"cat {go}/playbooks/build-feature.md"),
+                tool_use(command=f"cat {go}/playbooks/deliver-changes.md {go}/playbooks/build-feature.md"),
+            )
+            context = run(mention, *read_two)
+            self.assertLess(context.index("build-feature.md"), context.index("deliver-changes.md"))
+            self.assertEqual(context.count("build-feature.md"), 1)
+            self.assertIn("references/board.md", context)
+            self.assertNotIn("fix-bug.md", context)
+            self.assertIn("go/SKILL.md", run(tool_use(skill="go")))
+            # Mentions in loaded instructions are not evidence that go was used.
+            self.assertEqual(run(mention, tool_use(command="git status")), "")
+            self.assertEqual(run(*read_two, source="resume"), "")
+            transcript.unlink()
+            missing = subprocess.run(
+                ["bash", str(script)], capture_output=True, text=True, check=True,
+                input=json.dumps({"source": "compact", "transcript_path": str(transcript)}),
+            )
+            self.assertEqual(missing.stdout, "")
 
 
 if __name__ == "__main__":
