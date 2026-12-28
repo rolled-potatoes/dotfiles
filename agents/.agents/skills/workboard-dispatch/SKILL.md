@@ -25,7 +25,7 @@ description: 워크보드 비서가 업무를 메인 세션에 맡기거나 멈�
      --provider "<공급자/모델>" --thinking "<effort>" --mode "<claude는 bypassPermissions, codex는 auto-review, antigravity는 full-access>" "<지시>"
    ```
 
-   지시에는 아래 내용만 담는다.
+   지시에는 아래 내용만 담는다. 사용자가 말하지 않은 push·PR 제한을 지시나 카드에 넣지 않는다. 기본 범위는 [변경 반영](../go/playbooks/deliver-changes.md#어디까지-진행하는가)의 표를 따른다.
 
    ```text
    ~/.agents/skills/go/SKILL.md를 읽고 카드 <카드 ID>를 이 세션이 끝까지 수행하세요.
